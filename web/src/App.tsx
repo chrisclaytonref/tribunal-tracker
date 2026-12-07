@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Role } from '../../shared/types';
-import { ApiError, call, onSignedOut } from './api';
+import { ApiError, call, onSignedOut, setSessionActive } from './api';
 import { initAuth, promptSignIn, signOut } from './auth';
 import { SignIn } from './screens/SignIn';
 import { Board } from './screens/Board';
@@ -61,23 +61,35 @@ export function App() {
   const [status, setStatus] = useState<Status>('signedOut');
   const [user, setUser] = useState<Me | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Sign-in shown over the current screen, so a page with unsaved edits stays mounted.
+  const [expired, setExpired] = useState(false);
   const hadUser = useRef(false);
   const path = useHashPath();
 
   useEffect(() => {
     const off = onSignedOut(() => {
-      const expired = hadUser.current;
-      hadUser.current = false;
+      if (hadUser.current) {
+        // A quiet renewal already failed (api.ts). Keep the screen; ask for sign-in on top of it.
+        setExpired(true);
+        promptSignIn();
+        return;
+      }
+      setSessionActive(false);
       setUser(null);
       setStatus('signedOut');
-      setNotice(expired ? EXPIRED : NO_ACCESS);
-      if (expired) promptSignIn();
+      setNotice(NO_ACCESS);
     });
     initAuth((token) => {
       if (!token) return;
       setNotice(null);
       setStatus((s) => (s === 'ready' ? s : 'loading'));
-      call<Me>('me').then((me) => { hadUser.current = true; setUser(me); setStatus('ready'); }).catch((e) => {
+      call<Me>('me').then((me) => {
+        hadUser.current = true;
+        setSessionActive(true);
+        setUser(me);
+        setExpired(false);
+        setStatus('ready');
+      }).catch((e) => {
         if (e instanceof ApiError && e.code === 'unauthenticated') return; // handled via onSignedOut
         setNotice(e instanceof Error ? e.message : String(e));
         setStatus((s) => (s === 'loading' ? 'signedOut' : s));
@@ -98,7 +110,15 @@ export function App() {
   if (status === 'signedOut') return <SignIn message={notice} />;
   if (status === 'loading' || !user) return <p class="loading">Loading…</p>;
 
-  const doSignOut = () => { signOut(); setUser(null); hadUser.current = false; setStatus('signedOut'); setNotice(null); };
+  const doSignOut = () => {
+    signOut();
+    setSessionActive(false);
+    setUser(null);
+    hadUser.current = false;
+    setExpired(false);
+    setStatus('signedOut');
+    setNotice(null);
+  };
   const showNav = user.role !== 'Supervisor';
   const matched = redirect ? null : route;
 
@@ -117,6 +137,11 @@ export function App() {
         </nav>
       )}
       <main class="content">{matched ? matched.render(path.match(matched.match)!) : null}</main>
+      {expired && (
+        <div class="overlay" role="dialog" aria-modal="true" aria-label="Sign in again">
+          <SignIn message={EXPIRED} overlay />
+        </div>
+      )}
     </>
   );
 }

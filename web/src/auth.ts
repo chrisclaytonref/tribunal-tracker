@@ -6,7 +6,7 @@ interface GoogleId {
   initialize(cfg: { client_id: string; callback: (r: { credential?: string }) => void; auto_select: boolean }): void;
   renderButton(el: HTMLElement, opts: Record<string, unknown>): void;
   disableAutoSelect(): void;
-  prompt(): void;
+  prompt(listener?: (moment: { isSkippedMoment?: () => boolean }) => void): void;
 }
 declare global {
   interface Window { google?: { accounts: { id: GoogleId } } }
@@ -16,6 +16,13 @@ declare global {
 let token: string | null = null;
 let scriptPromise: Promise<void> | null = null;
 let initialised = false;
+let renewTimer: ReturnType<typeof setTimeout> | undefined;
+let pendingRefresh: Promise<string | null> | null = null;
+let refreshWaiter: ((t: string | null) => void) | null = null;
+
+/** Renew this long before the token's exp. */
+const RENEW_BEFORE_MS = 5 * 60 * 1000;
+const REFRESH_TIMEOUT_MS = 15000;
 
 export function getToken(): string | null {
   return token;
@@ -37,6 +44,26 @@ function loadScript(): Promise<void> {
   return scriptPromise;
 }
 
+/** The token's exp (seconds since epoch), read from its payload; null when it can't be read. */
+function expOf(t: string): number | null {
+  try {
+    const part = t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const exp = (JSON.parse(atob(part.padEnd(Math.ceil(part.length / 4) * 4, '='))) as { exp?: unknown }).exp;
+    return typeof exp === 'number' ? exp : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Asks Google for a fresh token quietly about 5 minutes before this one expires. */
+function scheduleRenewal(t: string | null): void {
+  if (renewTimer) clearTimeout(renewTimer);
+  renewTimer = undefined;
+  const exp = t ? expOf(t) : null;
+  if (exp === null) return;
+  renewTimer = setTimeout(() => promptSignIn(), Math.max(0, exp * 1000 - Date.now() - RENEW_BEFORE_MS));
+}
+
 export const LOAD_FAILED = "Google sign-in couldn't load. Check your connection and reload the page.";
 const READY_TIMEOUT_MS = 10000;
 
@@ -49,6 +76,8 @@ export function initAuth(onToken: (t: string | null) => void, onError?: (message
       auto_select: true,
       callback: (r) => {
         token = r.credential ?? null;
+        scheduleRenewal(token);
+        refreshWaiter?.(token);
         onToken(token);
       },
     });
@@ -60,6 +89,33 @@ export function initAuth(onToken: (t: string | null) => void, onError?: (message
 /** Asks Google to sign the user in again quietly (One Tap with auto_select). */
 export function promptSignIn(): void {
   if (initialised) window.google?.accounts?.id?.prompt();
+}
+
+/**
+ * Gets a fresh token quietly (auto-select, without disabling it) for retrying a rejected call.
+ * Resolves null if Google doesn't return one in time. Callers at the same moment share one prompt.
+ */
+export function refreshToken(timeoutMs = REFRESH_TIMEOUT_MS): Promise<string | null> {
+  const id = initialised ? window.google?.accounts?.id : undefined;
+  if (!id) return Promise.resolve(null);
+  if (pendingRefresh) return pendingRefresh;
+  pendingRefresh = new Promise((resolve) => {
+    const done = (t: string | null) => {
+      clearTimeout(timer);
+      refreshWaiter = null;
+      pendingRefresh = null;
+      resolve(t);
+    };
+    const timer = setTimeout(() => done(null), timeoutMs);
+    refreshWaiter = done;
+    id.prompt((moment) => { if (moment?.isSkippedMoment?.()) done(null); });
+  });
+  return pendingRefresh;
+}
+
+/** Forgets the token without touching auto-select, so a quiet sign-in can still follow. */
+export function dropToken(): void {
+  token = null;
 }
 
 /** Renders the Google button into el. Gives up after 10s; returns a cancel function for unmount. */
@@ -81,7 +137,9 @@ export function renderSignInButton(el: HTMLElement, onError?: (message: string) 
   return () => { cancelled = true; if (timer) clearTimeout(timer); };
 }
 
+/** Explicit sign-out: forgets the token, stops renewal and turns auto-select off. */
 export function signOut(): void {
   token = null;
+  scheduleRenewal(null);
   window.google?.accounts?.id?.disableAutoSelect();
 }

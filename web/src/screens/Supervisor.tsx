@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import type { CompetitionGroup, RestrictionDTO, SupervisorDTO } from '../../../shared/types';
 import { filterRestrictions } from '../../../shared/supervisorFilter';
-import { formatDate } from '../format';
+import { formatDate, stateLabel } from '../format';
 import { useLoad } from './common';
 
 const CHIPS: { label: string; group: CompetitionGroup | 'All' }[] = [
@@ -24,8 +24,9 @@ export function Supervisor() {
   const [group, setGroup] = useState<CompetitionGroup | 'All'>('All');
   if (error) return <p class="error">{error}</p>;
   if (!data) return <p class="loading">Loading…</p>;
-  const shown = filterRestrictions(data.restrictions, query, group);
   const searching = query.trim() !== '';
+  // While searching, the chips don't apply: a match in another group must never read as "not found".
+  const shown = filterRestrictions(data.restrictions, query, searching ? 'All' : group);
   return (
     <div class="sup">
       <h1>Supervisor view</h1>
@@ -40,6 +41,7 @@ export function Supervisor() {
           </button>
         ))}
       </div>
+      {searching && group !== 'All' && <p class="muted">Searching all groups</p>}
       <h2>Can't take part · {shown.length}</h2>
       {shown.length === 0 && (
         <p class="muted">{searching ? 'Not found in tribunal records' : 'Nobody is listed right now'}</p>
@@ -57,7 +59,7 @@ export function Supervisor() {
         <div class="rcard">
           <b>{o.name}</b>
           <i>{o.charge}</i>
-          <span>{o.outcome}{o.weeks !== null ? ` · ${o.weeks} weeks · ${o.state}` : ''}</span>
+          <span>{o.outcome}{o.weeks !== null ? ` · ${o.weeks} weeks · ${stateLabel(o.state)}` : ''}</span>
         </div>
       ))}
     </div>

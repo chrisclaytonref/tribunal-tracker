@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
-import type { CaseDetailDTO, CaseEditable, Charge, SaveCaseRequest } from '../../../shared/types';
+import type { CaseDetailDTO, CaseEditable, Charge, SaveCaseRequest, SuspensionDTO } from '../../../shared/types';
 import { ApiError, call } from '../api';
-import { formatDate } from '../format';
+import { fieldLabel, formatDate, formatMelbourneDate, stateLabel } from '../format';
 import { useLoad } from './common';
 
 const STEPS = ['Report received', 'Notice issued', 'Hearing set', 'Outcome', 'Suspension'];
@@ -62,6 +62,21 @@ function changesOf(f: Form, base: CaseEditable): CaseEditable {
 }
 
 interface Flags { confirmOverMax?: boolean; confirmRemoveSuspension?: boolean }
+
+/** A select's options with a blank choice first (and the current value kept even if it's not in the list). */
+const withBlank = (current: string, list: string[]): string[] => [...new Set(['', current, ...list])];
+
+function SuspensionStatus({ s }: { s: SuspensionDTO }) {
+  const c = s.calc;
+  const status = c.state === 'in_progress' ? `${stateLabel(c.state)} · served ${c.served} of ${s.weeks ?? 0} weeks` : stateLabel(c.state);
+  return (
+    <div class="susp-status hint">
+      <div>{status}</div>
+      {c.returnDate && <div>Back {formatDate(c.returnDate)}</div>}
+      {s.backdatedTo && c.backdateCredit !== null && <div>Backdate credit: {c.backdateCredit} weeks</div>}
+    </div>
+  );
+}
 
 function Field({ id, label, hint, children }: { id: string; label: string; hint?: string; children: preact.ComponentChildren }) {
   return (
@@ -137,7 +152,7 @@ function Editor({ d, onSaved, onReload }: { d: CaseDetailDTO; onSaved: (fresh: C
         <h2>Tribunal progress</h2>
         <Field id="f-status" label="Status">
           <select id="f-status" value={form.status} onChange={(e) => set('status', e.currentTarget.value)}>
-            {d.lists.status.map((s) => <option value={s}>{s}</option>)}
+            {withBlank(form.status, d.lists.status).map((s) => <option value={s}>{s}</option>)}
           </select>
         </Field>
         <Field id="f-hearing" label="Hearing date">
@@ -149,7 +164,7 @@ function Editor({ d, onSaved, onReload }: { d: CaseDetailDTO; onSaved: (fresh: C
         </div>
         <Field id="f-outcome" label="Outcome">
           <select id="f-outcome" value={form.outcome} onChange={(e) => set('outcome', e.currentTarget.value)}>
-            {d.lists.outcome.map((s) => <option value={s}>{s}</option>)}
+            {withBlank(form.outcome, d.lists.outcome).map((s) => <option value={s}>{s}</option>)}
           </select>
         </Field>
         {form.outcome === 'Suspension' && (
@@ -162,7 +177,7 @@ function Editor({ d, onSaved, onReload }: { d: CaseDetailDTO; onSaved: (fresh: C
             </Field>
             <Field id="f-charge" label="Charge">
               <select id="f-charge" value={form.charge} onChange={(e) => set('charge', e.currentTarget.value)}>
-                {[...new Set([form.charge, ...d.lists.charge].filter(Boolean))].map((s) => <option value={s}>{s}</option>)}
+                {withBlank(form.charge, d.lists.charge).map((s) => <option value={s}>{s}</option>)}
               </select>
             </Field>
             <Field id="f-number" label="Player number">
@@ -173,6 +188,7 @@ function Editor({ d, onSaved, onReload }: { d: CaseDetailDTO; onSaved: (fresh: C
                 {[...new Set(['', ...d.lists.division])].map((s) => <option value={s}>{s}</option>)}
               </select>
             </Field>
+            {d.suspension && <SuspensionStatus s={d.suspension} />}
           </>
         )}
         <Field id="f-notes" label="Notes">
@@ -214,7 +230,7 @@ function History({ d }: { d: CaseDetailDTO }) {
       <h2>History</h2>
       {rows.length === 0 && <p class="muted">No changes recorded yet.</p>}
       {rows.map((h) => (
-        <div>{formatDate(h.timestamp.slice(0, 10))} · {h.email} · {h.field}: {h.oldValue} → {h.newValue}</div>
+        <div>{formatMelbourneDate(h.timestamp)} · {h.email} · {fieldLabel(h.field)}: {h.oldValue} → {h.newValue}</div>
       ))}
     </section>
   );

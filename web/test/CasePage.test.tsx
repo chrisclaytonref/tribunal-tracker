@@ -70,8 +70,8 @@ describe('CasePage', () => {
       .toEqual(['Report received', 'Notice issued', 'Hearing set', 'Outcome']);
     const hist = Array.from(document.querySelectorAll('.history div')).map((d) => d.textContent);
     expect(hist).toEqual([
-      '1 Dec 2026 · b@x.test · hearingDate:  → 2026-12-14',
-      '26 Nov 2026 · a@x.test · status: New → Notice Issued',
+      '1 Dec 2026 · b@x.test · Hearing date:  → 2026-12-14',
+      '26 Nov 2026 · a@x.test · Status: New → Notice Issued',
     ]);
     fireEvent.click(screen.getByRole('button', { name: 'Show full' }));
     expect(screen.getByRole('button', { name: 'Show less' })).toBeTruthy();
@@ -248,5 +248,60 @@ describe('CasePage', () => {
     fireEvent.click(saveBtn());
     await waitFor(() => expect(callMock).toHaveBeenCalledTimes(2));
     expect(screen.queryByText('Mark this case Complete too?')).toBeNull();
+  });
+
+  it('History shows the Melbourne date, not the UTC one, with readable field labels', async () => {
+    await open(detail({}, {
+      history: [{ timestamp: '2026-11-30T22:30:00.000Z', email: 'c@x.test', tab: 'All Suspensions', field: 'backdatedTo', oldValue: '', newValue: '2026-11-20' }],
+    }));
+    const hist = Array.from(document.querySelectorAll('.history div')).map((d) => d.textContent);
+    expect(hist).toEqual(['1 Dec 2026 · c@x.test · Backdated to:  → 2026-11-20']);
+  });
+
+  it('Status and Outcome have a blank option so a mistaken outcome can be cleared', async () => {
+    await open(detail({ outcome: 'Charges Dismissed' }, { lists: { ...detail().lists, outcome: ['Suspension', 'Charges Dismissed'] } }));
+    const outcomeOpts = Array.from((screen.getByLabelText('Outcome') as HTMLSelectElement).options).map((o) => o.value);
+    const statusOpts = Array.from((screen.getByLabelText('Status') as HTMLSelectElement).options).map((o) => o.value);
+    expect(outcomeOpts[0]).toBe('');
+    expect(statusOpts[0]).toBe('');
+    callMock.mockResolvedValueOnce(detail());
+    fireEvent.change(screen.getByLabelText('Outcome'), { target: { value: '' } });
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(callMock).toHaveBeenCalledTimes(2));
+    expect(callMock.mock.calls[1][1].changes.outcome).toBe('');
+  });
+
+  it('the Charge select shows a blank choice when there is no suggested charge, and sends what it shows', async () => {
+    await open(detail({}, { suggestedCharge: '' }));
+    fireEvent.change(screen.getByLabelText('Outcome'), { target: { value: 'Suspension' } });
+    const sel = screen.getByLabelText('Charge') as HTMLSelectElement;
+    expect(sel.options[0].value).toBe('');
+    expect(sel.value).toBe('');
+    callMock.mockRejectedValueOnce(new ApiError('validation', 'Choose a charge from the list.'));
+    fireEvent.click(saveBtn());
+    await screen.findByText('Choose a charge from the list.');
+    expect(callMock.mock.calls[1][1].changes.charge).toBe('');
+  });
+
+  it('shows the linked suspension status, return date and backdate credit under the suspension fields', async () => {
+    const susp = (calc: Partial<CaseDetailDTO['suspension'] & object>['calc'], backdatedTo: string | null) => ({
+      row: 6, name: 'Alex Example', playerNumber: '7', role: 'Player', team: 'Rockets', division: 'Div 1',
+      charge: 'Threatening', weeks: 8, hearingDate: '2026-12-14', backdatedTo, caseId: 'TC-026', calc: calc!,
+    });
+    await open(detail({ outcome: 'Suspension' }, {
+      suspension: susp({ state: 'in_progress', start: '2026-11-26', lastDay: '2027-01-20', returnDate: '2027-01-21', served: 2, remaining: 6, backdateCredit: 2, label: '' }, '2026-11-26'),
+    }));
+    const box = document.querySelector('.susp-status')!;
+    expect(box.textContent).toContain('In progress · served 2 of 8 weeks');
+    expect(box.textContent).toContain('Back 21 Jan 2027');
+    expect(box.textContent).toContain('Backdate credit: 2 weeks');
+    cleanup();
+    await open(detail({ outcome: 'Suspension' }, {
+      suspension: susp({ state: 'not_yet', start: '2026-12-14', lastDay: '2027-02-07', returnDate: '2027-02-08', served: 0, remaining: 8, backdateCredit: null, label: '' }, null),
+    }));
+    const box2 = document.querySelector('.susp-status')!;
+    expect(box2.textContent).toContain('Not started');
+    expect(box2.textContent).toContain('Back 8 Feb 2027');
+    expect(box2.textContent).not.toContain('Backdate credit');
   });
 });

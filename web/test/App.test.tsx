@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, cleanup } from '@testing-library/preact';
+import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/preact';
 
 let tokenCb: (t: string | null) => void = () => {};
 let errorCb: (m: string) => void = () => {};
@@ -15,9 +15,19 @@ vi.mock('../src/config', () => ({ SCRIPT_URL: 'u', GOOGLE_CLIENT_ID: 'c' }));
 
 let me: { email: string; name: string; role: string };
 let signedOutListener: () => void = () => {};
+const CASE_DETAIL = {
+  record: {
+    row: 6, caseId: 'TC-077', submissionId: 'SUB-77', received: '2026-11-24', name: 'Quinn Madeup', role: 'Player', under18: false,
+    team: 'Rockets', section: 'Senior', venue: 'Test Stadium', reportedBy: 'R. Referee (Referee)', witnesses: [], charges: [],
+    account: 'Made-up account.', ban: false, status: 'Notice Issued', hearingDate: null, outcome: '', notes: '',
+  },
+  maxPenalty: { weeks: null, life: false }, suggestedCharge: '', suspension: null, history: [],
+  lists: { status: ['Notice Issued', 'Complete'], outcome: ['Suspension'], role: [], division: [], charge: [] },
+};
 vi.mock('../src/api', () => ({
-  call: vi.fn(async () => { if (meError) throw meError; return me; }),
+  call: vi.fn(async (action: string) => { if (action === 'case') return CASE_DETAIL; if (meError) throw meError; return me; }),
   onSignedOut: vi.fn((l: () => void) => { signedOutListener = l; return () => {}; }),
+  setSessionActive: vi.fn(),
   ApiError: class ApiError extends Error { code: string; constructor(code: string, message: string) { super(message); this.code = code; } },
 }));
 
@@ -28,6 +38,7 @@ vi.mock('../src/screens/Users', () => ({ Users: () => <h1>Users</h1> }));
 
 import { App } from '../src/App';
 import * as auth from '../src/auth';
+import * as api from '../src/api';
 
 async function signIn(role: string, hash: string) {
   me = { email: 'p@x.test', name: 'Pat Example', role };
@@ -37,7 +48,7 @@ async function signIn(role: string, hash: string) {
 }
 
 describe('App', () => {
-  beforeEach(() => { cleanup(); window.location.hash = ''; meError = null; vi.mocked(auth.promptSignIn).mockClear(); });
+  beforeEach(() => { cleanup(); window.location.hash = ''; meError = null; vi.mocked(auth.promptSignIn).mockClear(); vi.mocked(auth.signOut).mockClear(); });
 
   it('shows sign-in when there is no token', () => {
     render(<App />);
@@ -65,13 +76,40 @@ describe('App', () => {
     expect(screen.getByRole('link', { name: 'Users' })).toBeTruthy();
   });
 
-  it('shows the session-expired message and re-prompts when a loaded session is rejected', async () => {
+  it('shows the session-expired message over the current screen and re-prompts when a loaded session is rejected', async () => {
     await signIn('Tribunal', '#/');
     await screen.findByRole('heading', { name: 'Board' });
+    expect(api.setSessionActive).toHaveBeenLastCalledWith(true);
     signedOutListener();
-    expect(await screen.findByText('Your session has expired. Sign in again.')).toBeTruthy();
+    const overlay = await screen.findByRole('dialog', { name: 'Sign in again' });
+    expect(overlay.textContent).toContain('Your session has expired. Sign in again.');
     expect(auth.promptSignIn).toHaveBeenCalled();
+    expect(auth.signOut).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: 'Board' })).toBeTruthy(); // still mounted underneath
     expect(screen.queryByText(/don't have access/)).toBeNull();
+  });
+
+  it('keeps the case page and its unsaved edits mounted under the sign-in overlay, and removes the overlay after re-sign-in', async () => {
+    await signIn('Tribunal', '#/case/TC-077');
+    const notes = (await screen.findByLabelText('Notes')) as HTMLTextAreaElement;
+    fireEvent.input(notes, { target: { value: 'Unsaved hearing notes' } });
+    signedOutListener();
+    await screen.findByRole('dialog', { name: 'Sign in again' });
+    expect(screen.getByLabelText('Notes')).toBe(notes);
+    expect(notes.value).toBe('Unsaved hearing notes');
+    tokenCb('tok-2');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Sign in again' })).toBeNull());
+    expect((screen.getByLabelText('Notes') as HTMLTextAreaElement).value).toBe('Unsaved hearing notes');
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
+  });
+
+  it('explicit sign-out disables auto-select and ends the session', async () => {
+    await signIn('Tribunal', '#/');
+    await screen.findByRole('heading', { name: 'Board' });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(auth.signOut).toHaveBeenCalled();
+    expect(api.setSessionActive).toHaveBeenLastCalledWith(false);
+    expect(screen.getByRole('heading', { name: 'WBA Tribunal' })).toBeTruthy();
   });
 
   it('shows the no-access message when the first me call is unauthenticated', async () => {

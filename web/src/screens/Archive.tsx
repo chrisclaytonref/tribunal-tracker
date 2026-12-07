@@ -7,12 +7,16 @@ export function Archive() {
   const { data, error } = useLoad<ArchiveRowDTO[]>('archive');
   const [q, setQ] = useState('');
   const [outcome, setOutcome] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
   if (error) return <p class="error">{error}</p>;
   if (!data) return <p class="loading">Loading…</p>;
   const outcomes = [...new Set(data.map((r) => r.outcome).filter(Boolean))].sort();
   const needle = q.trim().toLowerCase();
   const rows = data.filter((r) =>
     (!outcome || r.outcome === outcome) &&
+    (!from || (r.received !== null && r.received >= from)) &&
+    (!to || (r.received !== null && r.received <= to)) &&
     (!needle || [r.name, r.teamDivision, r.caseId].some((s) => s.toLowerCase().includes(needle))));
   return (
     <>
@@ -23,6 +27,8 @@ export function Archive() {
           <option value="">All outcomes</option>
           {outcomes.map((o) => <option value={o}>{o}</option>)}
         </select>
+        <input type="date" aria-label="Received from" title="Received from" value={from} onInput={(e) => setFrom(e.currentTarget.value)} />
+        <input type="date" aria-label="Received to" title="Received to" value={to} onInput={(e) => setTo(e.currentTarget.value)} />
       </div>
       <div class="tablewrap">
         <table>

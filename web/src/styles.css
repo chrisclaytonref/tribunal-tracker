@@ -100,3 +100,4 @@ button.danger { color: var(--ban); margin-left: auto; }
 .rcard i { font-style: normal; color: var(--muted); font-size: .8rem; }
 .rcard span { font-size: .88rem; }
 .rcard.ends { border-color: var(--accent); border-width: 2px; }
+.overlay { position: fixed; inset: 0; background: rgba(255,255,255,.85); z-index: 20; overflow: auto; }

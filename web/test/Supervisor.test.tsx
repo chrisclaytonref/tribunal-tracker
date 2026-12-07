@@ -77,4 +77,37 @@ describe('Supervisor', () => {
     expect(screen.getByText('Kim Sample')).toBeTruthy();
     expect(screen.getByText(/Dissent/)).toBeTruthy();
   });
+
+  it('searches every group while the search box has text, even with a chip on', async () => {
+    load();
+    render(<Supervisor />);
+    await screen.findByText('Sam Example');
+    fireEvent.click(screen.getByRole('button', { name: 'Junior Sat' }));
+    expect(screen.queryByText('Sam Example')).toBeNull();
+    fireEvent.input(screen.getByLabelText('Search name or team'), { target: { value: 'sam ex' } });
+    expect(screen.getByText('Sam Example')).toBeTruthy(); // Senior group
+    expect(screen.queryByText('Not found in tribunal records')).toBeNull();
+    expect(screen.getByText('Searching all groups')).toBeTruthy();
+    fireEvent.input(screen.getByLabelText('Search name or team'), { target: { value: '' } });
+    expect(screen.queryByText('Searching all groups')).toBeNull();
+    expect(screen.queryByText('Sam Example')).toBeNull();
+  });
+
+  it('shows readable labels for recent outcome states', async () => {
+    load({
+      recentOutcomes: [
+        { name: 'Ann Madeup', charge: 'A', outcome: 'Suspension', weeks: 2, state: 'served' },
+        { name: 'Ben Madeup', charge: 'B', outcome: 'Suspension', weeks: 3, state: 'in_progress' },
+        { name: 'Cat Madeup', charge: 'C', outcome: 'Suspension', weeks: 4, state: 'not_yet' },
+        { name: 'Dan Madeup', charge: 'D', outcome: 'Suspension', weeks: 5, state: 'incomplete' },
+      ],
+    });
+    render(<Supervisor />);
+    await screen.findByText('Ann Madeup');
+    expect(screen.getByText('Suspension · 2 weeks · Served')).toBeTruthy();
+    expect(screen.getByText('Suspension · 3 weeks · In progress')).toBeTruthy();
+    expect(screen.getByText('Suspension · 4 weeks · Not started')).toBeTruthy();
+    expect(screen.getByText('Suspension · 5 weeks · Details incomplete')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/in_progress|not_yet/);
+  });
 });
