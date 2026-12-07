@@ -10,6 +10,8 @@ export interface SheetData {
   guide: OffenceRule[];
   divisions: Record<string, string>;
   users: UserRecord[];
+  /** Ascending 1-based rows in All Suspensions 6-45 whose writable input columns are all blank. */
+  freeSlotRows: number[];
 }
 
 const str = (c: Cell | undefined): string => {
@@ -91,6 +93,18 @@ function readCases(port: SheetPort, guide: OffenceRule[]): CaseRecord[] {
     });
 }
 
+const INPUT_COLS = [AS.name, AS.playerNumber, AS.role, AS.team, AS.division, AS.charge, AS.weeks, AS.hearing, AS.backdate, AS.caseId];
+
+function readFreeSlotRows(port: SheetPort): number[] {
+  const all = port.readValues('All Suspensions');
+  const out: number[] = [];
+  for (let r = AS.FIRST_ROW; r <= AS.LAST_ROW; r++) {
+    const cells = all[r - 1] ?? [];
+    if (INPUT_COLS.every((c) => str(cells[c]) === '')) out.push(r);
+  }
+  return out;
+}
+
 export function readAll(port: SheetPort): SheetData {
   const guide = readGuide(port);
   const divisions: Record<string, string> = {};
@@ -98,5 +112,5 @@ export function readAll(port: SheetPort): SheetData {
     const d = str(r.cells[DIV.division]);
     if (d) divisions[d] = str(r.cells[DIV.calendar]);
   }
-  return { cases: readCases(port, guide), suspensions: readSuspensions(port), guide, divisions, users: readUsers(port) };
+  return { cases: readCases(port, guide), suspensions: readSuspensions(port), guide, divisions, users: readUsers(port), freeSlotRows: readFreeSlotRows(port) };
 }

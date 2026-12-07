@@ -74,6 +74,7 @@ describe('saveCase', () => {
     expect(e.code).toBe('validation');
     expect(e.message).toBe('Set a hearing date before recording a suspension.');
     expect(p.writes).toEqual([]);
+    expect(logRows(p)).toEqual([]);
   });
 
   it('over the maximum needs confirmation, then saves', () => {
@@ -82,6 +83,7 @@ describe('saveCase', () => {
     expect(e.code).toBe('confirm_needed');
     expect(e.message).toBe('120 weeks is more than the maximum for these charges (104 weeks). Save anyway?');
     expect(p.writes).toEqual([]);
+    expect(logRows(p)).toEqual([]);
     const out = saveCase(p, user, req(p, 'TC-003', { outcome: 'Suspension', weeks: 120 }, { confirmOverMax: true }));
     expect(out.suspension?.weeks).toBe(120);
     expect(out.record.outcome).toBe('Suspension');
@@ -109,14 +111,32 @@ describe('saveCase', () => {
     expect(logRows(p).some((r) => r[3] === 'Tribunal Cases' && r[4] === 'outcome')).toBe(true);
   });
 
+  it('skips a blank-name row that still holds data and uses the next fully blank one', () => {
+    const tabs = defaultTabs();
+    const as = tabs['All Suspensions']!;
+    as[9] = asRow('', 3, null, null, 'TC-004'); // row 10: blank name but weeks and U filled
+    as[10] = asRow('', null, null, null, ''); // row 11: blank name, other columns filled
+    const p = mk({ 'All Suspensions': as });
+    expect(firstFreeSlot(readAll(p))).toBe(12);
+    saveCase(p, user, req(p, 'TC-005', {
+      outcome: 'Suspension', weeks: 4, hearingDate: '2026-12-08', charge: 'Fighting', playerNumber: '12', division: 'Boys U16',
+    }));
+    expect(p.writes.every((w) => w.row === 12 || w.tab === 'Tribunal Cases')).toBe(true);
+    expect(p.readValues('All Suspensions')[11][20]).toBe('TC-005');
+    expect(p.readValues('All Suspensions')[9][20]).toBe('TC-004');
+  });
+
   it('rejects a division that is not in the list, before writing', () => {
     const p = mk();
     const e = err(() => saveCase(p, user, req(p, 'TC-004', { outcome: 'Suspension', weeks: 4, hearingDate: '2026-12-08', division: 'Nope' })));
     expect(e.code).toBe('validation');
     expect(e.message).toBe('Choose a division for the suspension.');
     expect(p.writes).toEqual([]);
+    expect(logRows(p)).toEqual([]);
     const e2 = err(() => saveCase(p, user, req(p, 'TC-004', { outcome: 'Suspension', weeks: 4, hearingDate: '2026-12-08' })));
     expect(e2.code).toBe('validation');
+    expect(p.writes).toEqual([]);
+    expect(logRows(p)).toEqual([]);
   });
 
   it('all 40 slots full is no_slots and nothing is written', () => {
@@ -145,6 +165,7 @@ describe('saveCase', () => {
       expect(e.code).toBe('confirm_needed');
       expect(e.message).toBe("This will remove Charlie Mockford's suspension. Continue?");
       expect(p.writes).toEqual([]);
+      expect(logRows(p)).toEqual([]);
     });
     it('with confirmation clears the input columns to null', () => {
       const p = withSuspensionOutcome();

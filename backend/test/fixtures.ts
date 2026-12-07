@@ -107,7 +107,7 @@ export function defaultTabs(): Partial<Record<TabName, Cell[][]>> {
       asRow(PLAYER_NAMES[1], 1, { date: '2026-11-05' }, { date: '2026-10-28' }, 'TC-002'),
       asRow(PLAYER_NAMES[2], 2, { date: '2026-11-25' }, null, 'TC-003'),
       asRow(PLAYER_NAMES[3], 4, { date: '2026-12-02' }, null, ''),
-      asRow('', null, null, null, ''),
+      [],
     ],
     'Offence Guide': [['Offence', 'Group', 'Non-official', 'Official'], ...OFFENCE_ROWS.map((r) => [...r])],
     'Divisions': [['Division', 'Calendar'], ...DIVISION_ROWS.map((r) => [...r])],

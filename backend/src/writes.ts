@@ -47,9 +47,7 @@ export function currentEditable(d: SheetData, caseId: string): CaseEditable {
 }
 
 export function firstFreeSlot(d: SheetData): number | null {
-  const used = new Set(d.suspensions.map((s) => s.row));
-  for (let r = AS.FIRST_ROW; r <= AS.LAST_ROW; r++) if (!used.has(r)) return r;
-  return null;
+  return d.freeSlotRows[0] ?? null;
 }
 
 export function appendLog(

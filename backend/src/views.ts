@@ -1,6 +1,6 @@
 import type { SheetData } from './model';
 import type { Cell, SheetPort } from './port';
-import { LOG, AS } from './columns';
+import { LOG } from './columns';
 import { readAll } from './model';
 import { highestMax, mostSerious } from './charges';
 import { computeSuspension } from './suspension';
@@ -49,7 +49,6 @@ export function buildBoard(d: SheetData, today: string): BoardDTO {
   }
   const { mon, sun } = weekRange(today);
   const serving = buildSuspensions(d, today).filter((s) => s.calc.state === 'in_progress' || s.calc.state === 'not_yet').length;
-  const used = d.suspensions.filter((s) => s.row >= AS.FIRST_ROW && s.row <= AS.LAST_ROW).length;
   return {
     counts: {
       open: open.length,
@@ -58,7 +57,7 @@ export function buildBoard(d: SheetData, today: string): BoardDTO {
       venueBans: open.filter((c) => c.ban).length,
     },
     columns,
-    freeSlots: AS.LAST_ROW - AS.FIRST_ROW + 1 - used,
+    freeSlots: d.freeSlotRows.length,
   };
 }
 

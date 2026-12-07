@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readAll } from '../src/model';
-import { makePort, GUIDE_RULES, PLAYER_NAMES, REPORTER_NAMES, WITNESS_NAMES, ACCOUNT_TEXT } from './fixtures';
+import { defaultTabs, makePort, GUIDE_RULES, PLAYER_NAMES, REPORTER_NAMES, WITNESS_NAMES, ACCOUNT_TEXT } from './fixtures';
 
 describe('readAll', () => {
   const data = readAll(makePort());
@@ -59,5 +59,24 @@ describe('readAll', () => {
       return orig(tab);
     };
     expect(() => readAll(port)).toThrow('quota exceeded');
+  });
+});
+
+describe('freeSlotRows', () => {
+  it('lists only fully blank rows in 6-45', () => {
+    const d = readAll(makePort());
+    expect(d.freeSlotRows[0]).toBe(10);
+    expect(d.freeSlotRows).toHaveLength(36);
+    expect(d.freeSlotRows.every((r) => r >= 6 && r <= 45)).toBe(true);
+  });
+  it('a blank-name row with U filled is not free', () => {
+    const t = defaultTabs();
+    t['All Suspensions']![9] = [...Array(20).fill(null), 'TC-009']; // only U filled
+    expect(readAll(makePort({ tabs: t })).freeSlotRows).not.toContain(10);
+  });
+  it('a blank-name row with weeks filled is not free', () => {
+    const t = defaultTabs();
+    t['All Suspensions']![9] = [...Array(9).fill(null), 5]; // only weeks filled
+    expect(readAll(makePort({ tabs: t })).freeSlotRows).not.toContain(10);
   });
 });
