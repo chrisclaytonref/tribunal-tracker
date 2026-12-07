@@ -1,8 +1,8 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Role } from '../../shared/types';
-import { call, onSignedOut } from './api';
-import { initAuth, signOut } from './auth';
+import { ApiError, call, onSignedOut } from './api';
+import { initAuth, promptSignIn, signOut } from './auth';
 import { SignIn } from './screens/SignIn';
 import { Board } from './screens/Board';
 import { Archive } from './screens/Archive';
@@ -52,22 +52,37 @@ function useHashPath(): string {
   return path;
 }
 
+const NO_ACCESS = "You don't have access. Ask a tribunal admin to add you.";
+const EXPIRED = 'Your session has expired. Sign in again.';
+
 type Status = 'signedOut' | 'loading' | 'ready';
 
 export function App() {
   const [status, setStatus] = useState<Status>('signedOut');
   const [user, setUser] = useState<Me | null>(null);
-  const [noAccess, setNoAccess] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const hadUser = useRef(false);
   const path = useHashPath();
 
   useEffect(() => {
-    const off = onSignedOut(() => { setUser(null); setStatus('signedOut'); setNoAccess(true); });
+    const off = onSignedOut(() => {
+      const expired = hadUser.current;
+      hadUser.current = false;
+      setUser(null);
+      setStatus('signedOut');
+      setNotice(expired ? EXPIRED : NO_ACCESS);
+      if (expired) promptSignIn();
+    });
     initAuth((token) => {
       if (!token) return;
-      setNoAccess(false);
+      setNotice(null);
       setStatus((s) => (s === 'ready' ? s : 'loading'));
-      call<Me>('me').then((me) => { setUser(me); setStatus('ready'); }).catch(() => { /* unauthenticated is handled via onSignedOut */ setStatus((s) => (s === 'loading' ? 'signedOut' : s)); });
-    });
+      call<Me>('me').then((me) => { hadUser.current = true; setUser(me); setStatus('ready'); }).catch((e) => {
+        if (e instanceof ApiError && e.code === 'unauthenticated') return; // handled via onSignedOut
+        setNotice(e instanceof Error ? e.message : String(e));
+        setStatus((s) => (s === 'loading' ? 'signedOut' : s));
+      });
+    }, (message) => { setNotice(message); setStatus('signedOut'); });
     return off;
   }, []);
 
@@ -80,10 +95,10 @@ export function App() {
 
   useEffect(() => { if (redirect && window.location.hash !== redirect) window.location.hash = redirect; }, [redirect]);
 
-  if (status === 'signedOut') return <SignIn noAccess={noAccess} />;
+  if (status === 'signedOut') return <SignIn message={notice} />;
   if (status === 'loading' || !user) return <p class="loading">Loading…</p>;
 
-  const doSignOut = () => { signOut(); setUser(null); setStatus('signedOut'); setNoAccess(false); };
+  const doSignOut = () => { signOut(); setUser(null); hadUser.current = false; setStatus('signedOut'); setNotice(null); };
   const showNav = user.role !== 'Supervisor';
   const matched = redirect ? null : route;
 

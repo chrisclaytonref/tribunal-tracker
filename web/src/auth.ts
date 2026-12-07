@@ -6,6 +6,7 @@ interface GoogleId {
   initialize(cfg: { client_id: string; callback: (r: { credential?: string }) => void; auto_select: boolean }): void;
   renderButton(el: HTMLElement, opts: Record<string, unknown>): void;
   disableAutoSelect(): void;
+  prompt(): void;
 }
 declare global {
   interface Window { google?: { accounts: { id: GoogleId } } }
@@ -36,10 +37,14 @@ function loadScript(): Promise<void> {
   return scriptPromise;
 }
 
-/** Loads Google Identity Services and starts it; auto_select renews tokens quietly. */
-export function initAuth(onToken: (t: string | null) => void): void {
+export const LOAD_FAILED = "Google sign-in couldn't load. Check your connection and reload the page.";
+const READY_TIMEOUT_MS = 10000;
+
+/** Loads Google Identity Services and starts it; prompt() makes auto_select restore/renew the session quietly. */
+export function initAuth(onToken: (t: string | null) => void, onError?: (message: string) => void): void {
   loadScript().then(() => {
-    window.google!.accounts.id.initialize({
+    const id = window.google!.accounts.id;
+    id.initialize({
       client_id: GOOGLE_CLIENT_ID,
       auto_select: true,
       callback: (r) => {
@@ -48,15 +53,32 @@ export function initAuth(onToken: (t: string | null) => void): void {
       },
     });
     initialised = true;
-  }).catch(() => onToken(null));
+    id.prompt();
+  }).catch(() => onError?.(LOAD_FAILED));
 }
 
-/** Renders the Google button into el (waits for the script if needed). */
-export function renderSignInButton(el: HTMLElement): void {
-  loadScript().then(() => {
-    if (!initialised) { setTimeout(() => renderSignInButton(el), 50); return; }
-    window.google!.accounts.id.renderButton(el, { theme: 'outline', size: 'large', text: 'signin_with' });
-  }).catch(() => { /* sign-in unavailable; the page stays on the sign-in screen */ });
+/** Asks Google to sign the user in again quietly (One Tap with auto_select). */
+export function promptSignIn(): void {
+  if (initialised) window.google?.accounts?.id?.prompt();
+}
+
+/** Renders the Google button into el. Gives up after 10s; returns a cancel function for unmount. */
+export function renderSignInButton(el: HTMLElement, onError?: (message: string) => void): () => void {
+  let cancelled = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const started = Date.now();
+  const attempt = () => {
+    if (cancelled) return;
+    if (initialised && window.google?.accounts?.id) {
+      window.google.accounts.id.renderButton(el, { theme: 'outline', size: 'large', text: 'signin_with' });
+    } else if (Date.now() - started >= READY_TIMEOUT_MS) {
+      onError?.(LOAD_FAILED);
+    } else {
+      timer = setTimeout(attempt, 50);
+    }
+  };
+  loadScript().then(attempt).catch(() => { if (!cancelled) onError?.(LOAD_FAILED); });
+  return () => { cancelled = true; if (timer) clearTimeout(timer); };
 }
 
 export function signOut(): void {
