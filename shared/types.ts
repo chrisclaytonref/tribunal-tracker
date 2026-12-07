@@ -94,3 +94,11 @@ export interface SaveCaseRequest {
   caseId: string; submissionId: string; base: CaseEditable; changes: CaseEditable;
   confirmOverMax?: boolean; confirmRemoveSuspension?: boolean;
 }
+
+export interface SuspensionInputDTO {
+  name: string; playerNumber: string; role: string; team: string; division: string;
+  charge: string; weeks: number | null; hearingDate: string | null; backdatedTo: string | null; caseId: string;
+}
+export interface SaveSuspensionRequest { row?: number; base?: SuspensionInputDTO; values: SuspensionInputDTO }
+export interface RemoveSuspensionRequest { row: number; base: SuspensionInputDTO }
+export interface SaveUserRequest { email: string; name: string; role: Role; active: boolean }

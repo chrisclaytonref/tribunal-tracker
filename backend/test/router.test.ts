@@ -52,13 +52,13 @@ describe('router roles', () => {
     expect(code(call(USER_EMAILS.admin, 'nope'))).toBe('validation');
     expect(code(call(USER_EMAILS.admin, 'constructor'))).toBe('validation');
   });
-  it('write stubs run inside the lock and report not implemented', () => {
+  it('write actions run inside the lock and reject a body with no shape', () => {
     let locked = 0;
     const d = deps(USER_EMAILS.admin);
     d.withLock = (fn) => { locked++; return fn(); };
     const r = handle(JSON.stringify({ token: 'ok', action: 'saveSuspension', payload: {} }), d);
     expect(locked).toBe(1);
-    expect(r).toEqual({ ok: false, error: { code: 'validation', message: 'not implemented' } });
+    expect(r).toEqual({ ok: false, error: { code: 'validation', message: 'Some of the values are not valid. Check them and try again.' } });
   });
 });
 
@@ -100,5 +100,34 @@ describe('router saveCase', () => {
     expect(r.ok).toBe(true);
     expect(locked).toBe(2);
     expect(port.writes).toHaveLength(1);
+  });
+});
+
+describe('router standalone suspensions and users', () => {
+  const susp = { row: 7, base: {}, values: {} };
+  it('a supervisor is forbidden from saveSuspension, removeSuspension and saveUser, with no writes', () => {
+    for (const [action, payload] of [['saveSuspension', susp], ['removeSuspension', { row: 7, base: {} }], ['saveUser', { email: 'a@b.co', name: 'A', role: 'Admin', active: true }]] as const) {
+      const port = makePort();
+      expect(code(call(USER_EMAILS.supervisor, action, payload, 'ok', port))).toBe('forbidden');
+      expect(port.writes).toEqual([]);
+      expect(port.readValues('Users')).toHaveLength(4);
+    }
+  });
+  it('a tribunal user is forbidden from saveUser with no writes', () => {
+    const port = makePort();
+    expect(code(call(USER_EMAILS.tribunal, 'saveUser', { email: 'a@b.co', name: 'A', role: 'Admin', active: true }, 'ok', port))).toBe('forbidden');
+    expect(port.writes).toEqual([]);
+    expect(port.readValues('Users')).toHaveLength(4);
+  });
+  it('the users action returns every user for an admin', () => {
+    const r = call(USER_EMAILS.admin, 'users');
+    expect(r.ok && (r.data as { email: string }[]).map((u) => u.email)).toEqual([USER_EMAILS.admin, USER_EMAILS.tribunal, USER_EMAILS.supervisor]);
+  });
+  it('a tribunal user can remove a suspension through the router', () => {
+    const port = makePort();
+    const row = port.readValues('All Suspensions')[8]; // unlinked fixture row 9
+    const base = { name: row[1], playerNumber: row[2], role: row[3], team: row[4], division: row[5], charge: row[8], weeks: row[9], hearingDate: (row[10] as { date: string }).date, backdatedTo: null, caseId: '' };
+    expect(call(USER_EMAILS.tribunal, 'removeSuspension', { row: 9, base }, 'ok', port).ok).toBe(true);
+    expect(port.readValues('All Suspensions')[8][1]).toBeNull();
   });
 });

@@ -3,9 +3,12 @@ import { ApiError } from './errors';
 import { findActiveUser, verifyIdToken, type TokenInfoFetcher } from './auth';
 import { readAll, readUsers } from './model';
 import { buildArchive, buildBoard, buildSuspensions, loadCaseDetail } from './views';
-import { saveCase } from './writes';
+import { removeSuspension, saveCase, saveSuspension } from './writes';
+import { listUsers, saveUser } from './users';
 import { buildSupervisorView } from './supervisor';
-import type { ApiResponse, Role, SaveCaseRequest, UserRecord } from '../../shared/types';
+import type {
+  ApiResponse, RemoveSuspensionRequest, Role, SaveCaseRequest, SaveSuspensionRequest, SaveUserRequest, UserRecord,
+} from '../../shared/types';
 
 export { ApiError } from './errors';
 
@@ -24,7 +27,10 @@ const ADMIN: Role[] = ['Admin'];
 export interface ActionCtx { deps: RouterDeps; user: UserRecord; payload: unknown }
 interface ActionDef { roles: Role[]; write?: boolean; run(ctx: ActionCtx): unknown }
 
-const notImplemented = (): never => { throw new ApiError('validation', 'not implemented'); };
+const bodyOf = <T>(payload: unknown): T => {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new ApiError('validation', 'A request body is required');
+  return payload as T;
+};
 
 const ACTIONS: Record<string, ActionDef> = {
   me: { roles: ALL, run: ({ user }) => ({ email: user.email, name: user.name, role: user.role }) },
@@ -53,8 +59,7 @@ const ACTIONS: Record<string, ActionDef> = {
       }
     },
   },
-  users: { roles: ADMIN, run: ({ deps }) => readUsers(deps.port) },
-  // saveCase is Task 7; the rest are replaced by Task 8.
+  users: { roles: ADMIN, run: ({ deps }) => listUsers(readAll(deps.port)) },
   saveCase: {
     roles: STAFF,
     write: true,
@@ -67,9 +72,21 @@ const ACTIONS: Record<string, ActionDef> = {
       return saveCase(deps.port, user, r as SaveCaseRequest);
     },
   },
-  saveSuspension: { roles: STAFF, write: true, run: notImplemented },
-  removeSuspension: { roles: STAFF, write: true, run: notImplemented },
-  saveUser: { roles: ADMIN, write: true, run: notImplemented },
+  saveSuspension: {
+    roles: STAFF,
+    write: true,
+    run: ({ deps, user, payload }) => saveSuspension(deps.port, user, bodyOf<SaveSuspensionRequest>(payload)),
+  },
+  removeSuspension: {
+    roles: STAFF,
+    write: true,
+    run: ({ deps, user, payload }) => removeSuspension(deps.port, user, bodyOf<RemoveSuspensionRequest>(payload)),
+  },
+  saveUser: {
+    roles: ADMIN,
+    write: true,
+    run: ({ deps, user, payload }) => saveUser(deps.port, user, bodyOf<SaveUserRequest>(payload)),
+  },
 };
 
 const fail = (code: ApiError['code'], message: string): ApiResponse<never> => ({ ok: false, error: { code, message } });

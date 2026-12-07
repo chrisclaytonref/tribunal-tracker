@@ -123,3 +123,6 @@ export function defaultTabs(): Partial<Record<TabName, Cell[][]>> {
 export function makePort(overrides: { tabs?: Partial<Record<TabName, Cell[][]>>; today?: string } = {}): FakePort {
   return new FakePort({ ...defaultTabs(), ...overrides.tabs }, overrides.today ?? '2026-12-07');
 }
+
+/** Change Log rows appended so far, header excluded. */
+export const logRows = (p: FakePort): Cell[][] => p.readValues('Change Log').slice(1);
