@@ -1,5 +1,5 @@
-// Local demo backend: runs the real router against an in-memory sheet of made-up data.
-// Nothing here talks to Google. Edits last until the demo server stops.
+// Demo backend: runs the real router against an in-memory sheet of made-up data, in the browser.
+// Nothing here talks to Google. Edits last until the page is reloaded.
 import { FakePort } from '../backend/src/fakePort';
 import { handle, type RouterDeps } from '../backend/src/router';
 import { AS, TC } from '../backend/src/columns';

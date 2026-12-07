@@ -23,25 +23,43 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - name: Check the site settings are set
+      - name: Check the site settings
+        id: settings
         env:
           VITE_SCRIPT_URL: ${{ vars.VITE_SCRIPT_URL }}
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
         run: |
-          missing=0
-          for v in VITE_SCRIPT_URL VITE_GOOGLE_CLIENT_ID; do
-            if [ -z "${!v}" ]; then
-              echo "::error::The repository variable $v is empty. Add it under Settings -> Secrets and variables -> Actions -> Variables (see docs/SETUP.md section 5)."
-              missing=1
-            fi
-          done
-          exit $missing
+          if [ -n "$VITE_SCRIPT_URL" ] && [ -n "$VITE_GOOGLE_CLIENT_ID" ]; then
+            echo "real=true" >> "$GITHUB_OUTPUT"
+          elif [ -z "$VITE_SCRIPT_URL" ] && [ -z "$VITE_GOOGLE_CLIENT_ID" ]; then
+            echo "::notice::The real app isn't set up yet (see docs/SETUP.md). Publishing the test version only; the main address forwards to /demo/."
+            echo "real=false" >> "$GITHUB_OUTPUT"
+          else
+            for v in VITE_SCRIPT_URL VITE_GOOGLE_CLIENT_ID; do
+              [ -z "${!v}" ] && echo "::error::The repository variable $v is empty. Add it under Settings -> Secrets and variables -> Actions -> Variables (see docs/SETUP.md section 5)."
+            done
+            exit 1
+          fi
       - run: npm ci
       - run: npm test
-      - run: npm run build:web
+      - name: Build the real app
+        if: steps.settings.outputs.real == 'true'
+        run: npm run build:web
         env:
           VITE_SCRIPT_URL: ${{ vars.VITE_SCRIPT_URL }}
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+      - name: Forward the main address to the test version
+        if: steps.settings.outputs.real != 'true'
+        run: |
+          mkdir -p web/dist
+          cat > web/dist/index.html <<'HTML'
+          <!doctype html>
+          <html lang="en"><head><meta charset="utf-8"><title>WBA Tribunal</title>
+          <meta http-equiv="refresh" content="0; url=demo/"></head>
+          <body><p>The tribunal app isn't set up yet. <a href="demo/">Open the test version</a>.</p></body></html>
+          HTML
+      - name: Build the test version (made-up data) at /demo/
+        run: npm run build:demo
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

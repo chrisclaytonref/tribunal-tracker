@@ -6,6 +6,7 @@
     "test": "vitest run",
     "build:backend": "node backend/build.mjs",
     "build:web": "vite build web",
+    "build:demo": "vite build --config demo/vite.config.ts",
     "push": "npm run build:backend && clasp push"
   },
   "devDependencies": {

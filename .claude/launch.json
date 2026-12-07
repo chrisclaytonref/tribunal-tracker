@@ -4,8 +4,25 @@
     {
       "name": "tribunal-demo",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["vite", "--config", "demo/vite.config.ts"],
+      "runtimeArgs": [
+        "vite",
+        "--config",
+        "demo/vite.config.ts"
+      ],
       "port": 5180
+    },
+    {
+      "name": "pages-preview",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "preview",
+        "web",
+        "--port",
+        "5190",
+        "--strictPort"
+      ],
+      "port": 5190
     }
   ]
 }
