@@ -11,6 +11,7 @@ import { CasePage } from './screens/CasePage';
 import { Supervisor } from './screens/Supervisor';
 import { Users } from './screens/Users';
 import logo from './assets/waverley-officials.png';
+import { ThemeToggle } from './ThemeToggle';
 
 interface Me { email: string; name: string; role: Role }
 
@@ -142,6 +143,7 @@ export function App() {
           </nav>
           <div class="side-tools">
             <p class="who"><b>{user.name}</b>{user.role}</p>
+            <ThemeToggle />
             <button type="button" class="link" onClick={doSignOut}>Sign out</button>
           </div>
         </aside>
@@ -157,6 +159,7 @@ export function App() {
             <>
               <div class="title"><img class="logo" src={logo} alt="Waverley Officials" /></div>
               <span class="summary">{user.name} · {user.role}</span>
+              <ThemeToggle />
               <button type="button" class="link" onClick={doSignOut}>Sign out</button>
             </>
           )}

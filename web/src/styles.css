@@ -36,33 +36,33 @@
   --ok-text: #00563b;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --bg: #0b0c0e;
-    --side: #0e1012;
-    --panel: #121417;
-    --input-bg: #111316;
-    --sunken: #0f1113;
-    --line: #23262c;
-    --line-soft: #191b1f;
-    --text: #e7e9ed;
-    --muted: #9aa1ab;
-    --faint: #7d848e;
-    --focus: #3ddc84;
-    --hover-bg: #17191d;
-    --shadow: rgba(0, 0, 0, 0.5);
-    --backdrop: rgba(0, 0, 0, 0.6);
-    --warn-bg: #241a0e;
-    --warn-line: #a0682c;
-    --warn-text: #f0a35c;
-    --error-bg: #2c1113;
-    --error-line: #ff4d5e;
-    --error-text: #ff9b93;
-    --ok-bg: #0f2a1c;
-    --ok-line: #3ddc84;
-    --ok-text: #3ddc84;
-  }
+/* Dark: set by theme.ts (and the inline script in index.html) from the
+   Auto / Light / Dark choice; Auto follows the device. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b0c0e;
+  --side: #0e1012;
+  --panel: #121417;
+  --input-bg: #111316;
+  --sunken: #0f1113;
+  --line: #23262c;
+  --line-soft: #191b1f;
+  --text: #e7e9ed;
+  --muted: #9aa1ab;
+  --faint: #7d848e;
+  --focus: #3ddc84;
+  --hover-bg: #17191d;
+  --shadow: rgba(0, 0, 0, 0.5);
+  --backdrop: rgba(0, 0, 0, 0.6);
+  --warn-bg: #241a0e;
+  --warn-line: #a0682c;
+  --warn-text: #f0a35c;
+  --error-bg: #2c1113;
+  --error-line: #ff4d5e;
+  --error-text: #ff9b93;
+  --ok-bg: #0f2a1c;
+  --ok-line: #3ddc84;
+  --ok-text: #3ddc84;
 }
 
 * { box-sizing: border-box; }
@@ -249,6 +249,12 @@ tr.click:hover { background: var(--hover-bg); }
 .rcard i { font-style: normal; color: var(--faint); font-size: 12.5px; }
 .rcard span { font-size: 13.5px; }
 .rcard.ends { border-color: var(--ok-line); box-shadow: inset 3px 0 0 var(--accent), 0 1px 2px var(--shadow); background: linear-gradient(90deg, var(--ok-bg), var(--panel) 70%); }
+
+.theme-toggle { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--line); border-radius: 9px; background: var(--sunken); }
+.theme-toggle button { border: 0; background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 500; padding: 4px 10px; border-radius: 7px; }
+.theme-toggle button[aria-pressed="true"] { background: var(--panel); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px var(--shadow); }
+.side-tools .theme-toggle { align-self: stretch; }
+.side-tools .theme-toggle button { flex: 1; }
 
 /* Sign in again, over the current screen */
 .overlay { position: fixed; inset: 0; background: var(--backdrop); backdrop-filter: blur(3px); z-index: 20; overflow: auto; }
