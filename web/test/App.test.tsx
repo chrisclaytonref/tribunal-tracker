@@ -23,6 +23,8 @@ vi.mock('../src/api', () => ({
 
 // Routing tests only need a stand-in for the real Board screen (covered in Board.test.tsx).
 vi.mock('../src/screens/Board', () => ({ Board: () => <h1>Board</h1> }));
+vi.mock('../src/screens/Supervisor', () => ({ Supervisor: () => <h1>Supervisor view</h1> }));
+vi.mock('../src/screens/Users', () => ({ Users: () => <h1>Users</h1> }));
 
 import { App } from '../src/App';
 import * as auth from '../src/auth';
