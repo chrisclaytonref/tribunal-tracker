@@ -60,3 +60,31 @@ button.danger { color: var(--ban); margin-left: auto; }
 .sform .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .6rem; }
 .sform label { display: flex; flex-direction: column; font-size: .8rem; color: var(--muted); gap: .2rem; }
 .sform .actions { display: flex; gap: .5rem; margin-top: .75rem; }
+
+/* Case page */
+.case-head { display: flex; justify-content: space-between; align-items: flex-start; gap: .5rem; }
+.case-head h1 { margin: 0; }
+.case-head i { font-style: normal; color: var(--muted); font-size: .85rem; }
+.steps { display: flex; gap: 4px; margin: .5rem 0 .75rem; }
+.steps div { flex: 1; text-align: center; font-size: .75rem; padding: 5px 2px; border-radius: 4px; background: #e6e9ee; color: var(--muted); }
+.steps .done { background: #d7e3fb; color: #1f4fb0; }
+.steps .now { background: var(--accent); color: #fff; font-weight: 600; }
+.case-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: .75rem; align-items: start; }
+@media (max-width: 800px) { .case-grid { grid-template-columns: 1fr; } }
+.panel { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: .75rem; margin-bottom: .75rem; }
+.panel h2 { margin: 0 0 .5rem; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.panel dl { display: grid; grid-template-columns: 7rem 1fr; gap: .25rem .5rem; margin: 0; font-size: .88rem; }
+.panel dt { color: var(--muted); }
+.panel dd { margin: 0; }
+.panel .ch { font-size: .88rem; padding: 3px 0; }
+.quote { font-size: .88rem; background: #f8f9fb; border-left: 3px solid #d6dae0; padding: .4rem .6rem; margin-bottom: .4rem; white-space: pre-wrap; }
+.quote.clamp { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.panel .f { margin-bottom: .6rem; }
+.panel .f label { display: block; font-size: .75rem; color: var(--muted); margin-bottom: 2px; }
+.panel .f select, .panel .f input[type="date"], .panel .f input[type="number"], .panel .f input[type="text"], .panel .f textarea { width: 100%; font: inherit; padding: .4rem .5rem; border: 1px solid var(--line); border-radius: 6px; background: #fff; min-height: 36px; }
+.panel .f.check { display: flex; align-items: center; gap: .5rem; }
+.panel .f.check label { margin: 0; font-size: .88rem; color: var(--text); }
+.panel .hint { font-size: .75rem; color: #b54708; margin-top: 2px; }
+.history div { font-size: .78rem; color: var(--muted); padding: 3px 0; border-top: 1px solid #f0f1f3; }
+.modal { background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: .75rem; margin-bottom: .75rem; }
+.muted { color: var(--muted); }

@@ -1,0 +1,252 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/preact';
+import type { CaseDetailDTO, CaseEditable } from '../../shared/types';
+
+const callMock = vi.fn();
+vi.mock('../src/api', () => {
+  class ApiError extends Error {
+    code: string;
+    constructor(code: string, message: string) { super(message); this.code = code; }
+  }
+  return { call: (...a: unknown[]) => callMock(...a), ApiError };
+});
+
+import { ApiError } from '../src/api';
+import { CasePage } from '../src/screens/CasePage';
+
+function detail(over: Partial<CaseDetailDTO['record']> = {}, extra: Partial<CaseDetailDTO> = {}): CaseDetailDTO {
+  return {
+    record: {
+      row: 5, caseId: 'TC-026', submissionId: 'SUB-26', received: '2026-11-24',
+      name: 'Alex Example', role: 'Player', under18: false, team: 'Rockets', section: 'Senior', venue: 'Test Stadium, Ct 3',
+      reportedBy: 'R. Referee (Referee)', witnesses: ['T. Witness (Referee)'],
+      charges: [
+        { name: 'Threatening', againstOfficial: true, max: '104' },
+        { name: 'Life offence', againstOfficial: true, max: 'LIFE' },
+        { name: 'Minor thing', againstOfficial: false, max: 'n/a' },
+      ],
+      account: 'Line one of the account.', ban: true, status: 'Hearing Date Set', hearingDate: '2026-12-14',
+      outcome: '', notes: 'Notice emailed.', ...over,
+    },
+    maxPenalty: { weeks: 104, life: false },
+    suggestedCharge: 'Threatening',
+    suspension: null,
+    history: [
+      { timestamp: '2026-11-26T09:00:00.000Z', email: 'a@x.test', tab: 'Tribunal Cases', field: 'status', oldValue: 'New', newValue: 'Notice Issued' },
+      { timestamp: '2026-12-01T09:00:00.000Z', email: 'b@x.test', tab: 'Tribunal Cases', field: 'hearingDate', oldValue: '', newValue: '2026-12-14' },
+    ],
+    lists: {
+      status: ['New', 'Notice Issued', 'Hearing Date Set', 'Complete'],
+      outcome: ['', 'Suspension', 'Charges Dismissed'],
+      role: ['Player'], division: ['', 'Div 1', 'Div 2'], charge: ['Threatening', 'Offensive language'],
+    },
+    ...extra,
+  };
+}
+
+const LOADED_BASE: CaseEditable = {
+  ban: true, status: 'Hearing Date Set', hearingDate: '2026-12-14', outcome: '', notes: 'Notice emailed.',
+  weeks: null, backdatedTo: null, charge: '', playerNumber: '', division: '',
+};
+
+async function open(d = detail()) {
+  callMock.mockResolvedValueOnce(d);
+  render(<CasePage caseId="TC-026" />);
+  await screen.findByText('Alex Example', { exact: false });
+}
+const saveBtn = () => screen.getByRole('button', { name: 'Save changes' });
+
+describe('CasePage', () => {
+  beforeEach(() => { cleanup(); callMock.mockReset(); });
+
+  it('loads the case by id and shows report, charges, steps and history', async () => {
+    await open();
+    expect(callMock).toHaveBeenCalledWith('case', { caseId: 'TC-026' });
+    expect(screen.getByText('Venue ban in force')).toBeTruthy();
+    expect(screen.getByText('Threatening — max 104 wks')).toBeTruthy();
+    expect(screen.getByText('Life offence — LIFE')).toBeTruthy();
+    expect(screen.getByText('Minor thing — n/a')).toBeTruthy();
+    expect(Array.from(document.querySelectorAll('.steps div')).map((d) => d.textContent))
+      .toEqual(['Report received', 'Notice issued', 'Hearing set', 'Outcome']);
+    const hist = Array.from(document.querySelectorAll('.history div')).map((d) => d.textContent);
+    expect(hist).toEqual([
+      '1 Dec 2026 · b@x.test · hearingDate:  → 2026-12-14',
+      '26 Nov 2026 · a@x.test · status: New → Notice Issued',
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Show full' }));
+    expect(screen.getByRole('button', { name: 'Show less' })).toBeTruthy();
+  });
+
+  it('shows the error message and a Back to board link when the case is not found', async () => {
+    callMock.mockRejectedValueOnce(new ApiError('not_found', 'Case not found.'));
+    render(<CasePage caseId="TC-999" />);
+    await screen.findByText('Case not found.');
+    expect((screen.getByRole('link', { name: 'Back to board' }) as HTMLAnchorElement).getAttribute('href')).toBe('#/');
+  });
+
+  it('sends base equal to the loaded values even after the fields are edited', async () => {
+    await open();
+    callMock.mockResolvedValueOnce(detail({ notes: 'Changed', status: 'Notice Issued' }));
+    fireEvent.input(screen.getByLabelText('Notes'), { target: { value: 'Changed' } });
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'Notice Issued' } });
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(callMock).toHaveBeenCalledTimes(2));
+    const [action, req] = callMock.mock.calls[1];
+    expect(action).toBe('saveCase');
+    expect(req.caseId).toBe('TC-026');
+    expect(req.submissionId).toBe('SUB-26');
+    expect(typeof req.submissionId).toBe('string');
+    expect(req.base).toEqual(LOADED_BASE);
+    expect(req.changes).toMatchObject({ notes: 'Changed', status: 'Notice Issued', division: '' });
+  });
+
+  it('builds base from the linked suspension when there is one', async () => {
+    const d = detail({ outcome: 'Suspension' }, {
+      suspension: {
+        row: 6, name: 'Alex Example', playerNumber: '7', role: 'Player', team: 'Rockets', division: 'Div 1',
+        charge: 'Threatening', weeks: 8, hearingDate: '2026-12-14', backdatedTo: '2026-11-26', caseId: 'TC-026',
+        calc: { state: 'in_progress', start: null, lastDay: null, returnDate: null, served: 0, remaining: 8, backdateCredit: null, label: '' },
+      },
+    });
+    await open(d);
+    callMock.mockResolvedValueOnce(d);
+    fireEvent.input(screen.getByLabelText('Notes'), { target: { value: 'x' } });
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(callMock).toHaveBeenCalledTimes(2));
+    expect(callMock.mock.calls[1][1].base).toEqual({
+      ...LOADED_BASE, outcome: 'Suspension', weeks: 8, backdatedTo: '2026-11-26', charge: 'Threatening', playerNumber: '7', division: 'Div 1',
+    });
+  });
+
+  it('shows a dialog on confirm_needed and confirming resends with confirmOverMax', async () => {
+    await open();
+    callMock.mockRejectedValueOnce(new ApiError('confirm_needed', 'That is over the maximum of 104 weeks. Continue?'));
+    fireEvent.click(saveBtn());
+    const dlg = await screen.findByRole('dialog');
+    expect(within(dlg).getByText('That is over the maximum of 104 weeks. Continue?')).toBeTruthy();
+    callMock.mockResolvedValueOnce(detail());
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Save anyway' }));
+    await waitFor(() => expect(callMock).toHaveBeenCalledTimes(3));
+    expect(callMock.mock.calls[2][1].confirmOverMax).toBe(true);
+    expect(callMock.mock.calls[2][1].confirmRemoveSuspension).toBeUndefined();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('Cancel closes the dialog without resending', async () => {
+    await open();
+    callMock.mockRejectedValueOnce(new ApiError('confirm_needed', 'Over max. Continue?'));
+    fireEvent.click(saveBtn());
+    const dlg = await screen.findByRole('dialog');
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(callMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('a second dialog keeps the first flag set', async () => {
+    await open();
+    callMock.mockRejectedValueOnce(new ApiError('confirm_needed', 'Over the maximum. Continue?'));
+    fireEvent.click(saveBtn());
+    const first = await screen.findByRole('dialog');
+    callMock.mockRejectedValueOnce(new ApiError('confirm_needed', "This will remove Alex Example's suspension. Continue?"));
+    fireEvent.click(within(first).getByRole('button', { name: 'Save anyway' }));
+    await waitFor(() => expect(callMock).toHaveBeenCalledTimes(3));
+    const dlg2 = await screen.findByText("This will remove Alex Example's suspension. Continue?");
+    expect(dlg2).toBeTruthy();
+    callMock.mockResolvedValueOnce(detail());
+    fireEvent.click(screen.getByRole('button', { name: 'Save anyway' }));
+    await waitFor(() => expect(callMock).toHaveBeenCalledTimes(4));
+    expect(callMock.mock.calls[3][1]).toMatchObject({ confirmOverMax: true, confirmRemoveSuspension: true });
+  });
+
+  it('shows the conflict message and a Reload button that refetches the case', async () => {
+    await open();
+    callMock.mockRejectedValueOnce(new ApiError('conflict', 'Someone else updated this case. Reload to see their changes.'));
+    fireEvent.click(saveBtn());
+    await screen.findByText('Someone else updated this case. Reload to see their changes.');
+    callMock.mockResolvedValueOnce(detail({ notes: 'Theirs' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    await waitFor(() => expect((screen.getByLabelText('Notes') as HTMLTextAreaElement).value).toBe('Theirs'));
+    expect(callMock.mock.calls[2]).toEqual(['case', { caseId: 'TC-026' }]);
+  });
+
+  it('shows validation errors inline', async () => {
+    await open();
+    callMock.mockRejectedValueOnce(new ApiError('validation', 'Choose a division for the suspension.'));
+    fireEvent.change(screen.getByLabelText('Outcome'), { target: { value: 'Suspension' } });
+    fireEvent.click(saveBtn());
+    await screen.findByText('Choose a division for the suspension.');
+    expect(screen.getByRole('alert').textContent).toContain('Choose a division');
+  });
+
+  it('shows Penalty and the suspension fields only when the outcome is Suspension', async () => {
+    await open();
+    expect(screen.queryByLabelText('Penalty (weeks)')).toBeNull();
+    expect(screen.queryByLabelText('Division')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Outcome'), { target: { value: 'Suspension' } });
+    expect(screen.getByLabelText('Penalty (weeks)')).toBeTruthy();
+    expect(screen.getByText('Max for these charges: 104 weeks')).toBeTruthy();
+    expect((screen.getByLabelText('Charge') as HTMLSelectElement).value).toBe('Threatening');
+    expect(screen.getByLabelText('Backdated to')).toBeTruthy();
+    expect(screen.getByLabelText('Player number')).toBeTruthy();
+    expect(screen.getByLabelText('Division')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Outcome'), { target: { value: 'Charges Dismissed' } });
+    expect(screen.queryByLabelText('Penalty (weeks)')).toBeNull();
+  });
+
+  it('sends suspension fields (weeks as a number) when the outcome is Suspension', async () => {
+    await open();
+    callMock.mockResolvedValueOnce(detail({ outcome: 'Suspension', status: 'Complete' }));
+    fireEvent.change(screen.getByLabelText('Outcome'), { target: { value: 'Suspension' } });
+    fireEvent.input(screen.getByLabelText('Penalty (weeks)'), { target: { value: '8' } });
+    fireEvent.change(screen.getByLabelText('Division'), { target: { value: 'Div 2' } });
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(callMock).toHaveBeenCalledTimes(2));
+    expect(callMock.mock.calls[1][1].changes).toMatchObject({ outcome: 'Suspension', weeks: 8, charge: 'Threatening', division: 'Div 2' });
+  });
+
+  it('with no linked suspension the server message about division is shown inline', async () => {
+    await open();
+    callMock.mockRejectedValueOnce(new ApiError('validation', 'Choose a division for the suspension.'));
+    fireEvent.change(screen.getByLabelText('Outcome'), { target: { value: 'Suspension' } });
+    fireEvent.input(screen.getByLabelText('Penalty (weeks)'), { target: { value: '4' } });
+    fireEvent.click(saveBtn());
+    await screen.findByText('Choose a division for the suspension.');
+    expect(callMock.mock.calls[1][1].changes.division).toBe('');
+  });
+
+  it('offers to mark Complete after an outcome is newly set, and Yes sends status Complete', async () => {
+    await open();
+    const fresh = detail({ outcome: 'Charges Dismissed' });
+    callMock.mockResolvedValueOnce(fresh);
+    fireEvent.change(screen.getByLabelText('Outcome'), { target: { value: 'Charges Dismissed' } });
+    fireEvent.click(saveBtn());
+    await screen.findByText('Mark this case Complete too?');
+    callMock.mockResolvedValueOnce(detail({ outcome: 'Charges Dismissed', status: 'Complete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
+    await waitFor(() => expect(callMock).toHaveBeenCalledTimes(3));
+    const req = callMock.mock.calls[2][1];
+    expect(req.changes.status).toBe('Complete');
+    expect(req.base).toMatchObject({ outcome: 'Charges Dismissed', status: 'Hearing Date Set' });
+    await waitFor(() => expect(screen.queryByText('Mark this case Complete too?')).toBeNull());
+  });
+
+  it('No dismisses the Complete prompt without another save', async () => {
+    await open();
+    callMock.mockResolvedValueOnce(detail({ outcome: 'Charges Dismissed' }));
+    fireEvent.change(screen.getByLabelText('Outcome'), { target: { value: 'Charges Dismissed' } });
+    fireEvent.click(saveBtn());
+    await screen.findByText('Mark this case Complete too?');
+    fireEvent.click(screen.getByRole('button', { name: 'No' }));
+    expect(screen.queryByText('Mark this case Complete too?')).toBeNull();
+    expect(callMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not offer Complete when the status is already Complete or no outcome was newly set', async () => {
+    await open();
+    callMock.mockResolvedValueOnce(detail({ notes: 'z' }));
+    fireEvent.input(screen.getByLabelText('Notes'), { target: { value: 'z' } });
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(callMock).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText('Mark this case Complete too?')).toBeNull();
+  });
+});
