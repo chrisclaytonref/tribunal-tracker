@@ -50,4 +50,14 @@ describe('readAll', () => {
   it('tolerates a missing Users tab', () => {
     expect(readAll(makePort({ tabs: { Users: undefined } })).users).toEqual([]);
   });
+
+  it('propagates real read errors on the Users tab', () => {
+    const port = makePort();
+    const orig = port.readValues.bind(port);
+    port.readValues = (tab) => {
+      if (tab === 'Users') throw new Error('quota exceeded');
+      return orig(tab);
+    };
+    expect(() => readAll(port)).toThrow('quota exceeded');
+  });
 });

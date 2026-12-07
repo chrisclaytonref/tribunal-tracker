@@ -1,5 +1,4 @@
 import { TC, FR, AS, OG, DIV, USERS } from './columns';
-import type { TabName } from './columns';
 import type { Cell, SheetPort } from './port';
 import { parseJotformDate, cellToIso } from './dates';
 import { parseCharges } from './charges';
@@ -22,10 +21,6 @@ const isTrue = (c: Cell | undefined): boolean => c === true || (typeof c === 'st
 const rowsFrom = (all: Cell[][], first: number): { row: number; cells: Cell[] }[] =>
   all.slice(first - 1).map((cells, i) => ({ row: first + i, cells }));
 
-function safeRead(port: SheetPort, tab: TabName): Cell[][] {
-  try { return port.readValues(tab); } catch { return []; }
-}
-
 function readGuide(port: SheetPort): OffenceRule[] {
   return rowsFrom(port.readValues('Offence Guide'), OG.FIRST_ROW)
     .filter((r) => str(r.cells[OG.name]) !== '')
@@ -37,7 +32,7 @@ function readGuide(port: SheetPort): OffenceRule[] {
 
 function readUsers(port: SheetPort): UserRecord[] {
   const roles: Role[] = ['Admin', 'Tribunal', 'Supervisor'];
-  return rowsFrom(safeRead(port, 'Users'), USERS.FIRST_ROW)
+  return rowsFrom(port.readValues('Users'), USERS.FIRST_ROW)
     .filter((r) => str(r.cells[USERS.email]) !== '' && roles.includes(str(r.cells[USERS.role]) as Role))
     .map((r) => ({
       row: r.row, email: str(r.cells[USERS.email]).toLowerCase(), name: str(r.cells[USERS.name]),
