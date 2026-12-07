@@ -1,0 +1,22 @@
+{
+  "name": "tribunal-tracker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "build:backend": "node backend/build.mjs",
+    "build:web": "vite build web",
+    "push": "npm run build:backend && clasp push"
+  },
+  "devDependencies": {
+    "@google/clasp": "^3.4.1",
+    "@preact/preset-vite": "^2.10.6",
+    "@testing-library/preact": "^3.2.6",
+    "esbuild": "^0.28.2",
+    "jsdom": "^31.0.1",
+    "preact": "^11.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}
