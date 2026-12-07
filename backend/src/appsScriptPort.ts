@@ -1,5 +1,5 @@
 import type { Cell, SheetPort } from './port';
-import { isDateCell } from './port';
+import { toSheetValue } from './sheetValues';
 import type { TabName } from './columns';
 
 const DATE_FMT = 'yyyy-MM-dd';
@@ -20,11 +20,6 @@ export class AppsScriptPort implements SheetPort {
     return v as Cell;
   }
 
-  private toSheet(c: Cell): unknown {
-    if (isDateCell(c)) return Utilities.parseDate(c.date, this.tz, DATE_FMT);
-    return c === null ? '' : c;
-  }
-
   readValues(tab: TabName): Cell[][] {
     const sheet = this.ss.getSheetByName(tab);
     if (!sheet) return [];
@@ -35,7 +30,7 @@ export class AppsScriptPort implements SheetPort {
     if (values.length === 0 || values[0].length === 0) return;
     const sheet = this.ss.getSheetByName(tab);
     if (!sheet) throw new Error(`Missing tab ${tab}`);
-    sheet.getRange(row, col, values.length, values[0].length).setValues(values.map((r) => r.map((c) => this.toSheet(c))));
+    sheet.getRange(row, col, values.length, values[0].length).setValues(values.map((r) => r.map((c) => toSheetValue(c, this.tz))));
   }
 
   appendRow(tab: TabName, values: Cell[]): void {
@@ -45,7 +40,7 @@ export class AppsScriptPort implements SheetPort {
       const header = HEADERS[tab];
       if (header) sheet.appendRow(header);
     }
-    sheet.appendRow(values.map((c) => this.toSheet(c)));
+    sheet.appendRow(values.map((c) => toSheetValue(c, this.tz)));
   }
 
   validationList(tab: TabName, a1: string): string[] {
