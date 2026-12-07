@@ -36,10 +36,10 @@ export function saveUser(port: SheetPort, actor: UserRecord, req: SaveUserReques
 
   if (!cur) {
     port.appendRow('Users', [email, name, role, active, actor.email, port.today()]);
-    appendLog(port, actor, '', 'Users', 'email', '', email);
-    appendLog(port, actor, '', 'Users', 'name', '', name);
-    appendLog(port, actor, '', 'Users', 'role', '', role);
-    appendLog(port, actor, '', 'Users', 'active', '', active);
+    appendLog(port, actor, email, 'Users', 'email', '', email);
+    appendLog(port, actor, email, 'Users', 'name', '', name);
+    appendLog(port, actor, email, 'Users', 'role', '', role);
+    appendLog(port, actor, email, 'Users', 'active', '', active);
   } else {
     const changes: { field: 'name' | 'role' | 'active'; col: number; before: string | boolean; after: string | boolean }[] = [
       { field: 'name', col: USERS.name + 1, before: cur.name, after: name },
@@ -49,7 +49,7 @@ export function saveUser(port: SheetPort, actor: UserRecord, req: SaveUserReques
     for (const c of changes) {
       if (c.before === c.after) continue;
       port.writeCells('Users', cur.row, c.col, [[c.after]]);
-      appendLog(port, actor, '', 'Users', c.field, c.before, c.after);
+      appendLog(port, actor, email, 'Users', c.field, c.before, c.after);
     }
   }
   return readUsers(port).find((u) => u.email === email)!;

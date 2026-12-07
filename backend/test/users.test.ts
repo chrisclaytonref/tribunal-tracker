@@ -40,10 +40,10 @@ describe('saveUser, new', () => {
     expect(p.writes).toEqual([]);
     expect(out).toEqual({ row: 5, email: 'new.person@example.test', name: 'New Person', role: 'Tribunal', active: true });
     expect(logRows(p).map((r) => [r[2], r[3], r[4], r[5], r[6]])).toEqual([
-      ['', 'Users', 'email', '', 'new.person@example.test'],
-      ['', 'Users', 'name', '', 'New Person'],
-      ['', 'Users', 'role', '', 'Tribunal'],
-      ['', 'Users', 'active', '', 'TRUE'],
+      ['new.person@example.test', 'Users', 'email', '', 'new.person@example.test'],
+      ['new.person@example.test', 'Users', 'name', '', 'New Person'],
+      ['new.person@example.test', 'Users', 'role', '', 'Tribunal'],
+      ['new.person@example.test', 'Users', 'active', '', 'TRUE'],
     ]);
   });
   it('rejects bad emails', () => {
@@ -81,6 +81,7 @@ describe('saveUser, existing', () => {
       ['Users', 'role', 'Tribunal', 'Supervisor'],
       ['Users', 'active', 'TRUE', 'FALSE'],
     ]);
+    expect(logRows(p).every((r) => r[2] === USER_EMAILS.tribunal)).toBe(true);
   });
   it('writes nothing when nothing changed', () => {
     const p = mk();
