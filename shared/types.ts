@@ -31,3 +31,46 @@ export interface SuspensionRecord {
 export interface OffenceRule { name: string; group: string; maxNonOfficial: string; maxOfficial: string }
 
 export interface UserRecord { row: number; email: string; name: string; role: Role; active: boolean }
+
+export type BoardColumn = 'New report' | 'Notice issued' | 'Info requested' | 'Hearing set' | 'Delayed' | 'Escalated';
+
+export interface CardDTO {
+  caseId: string; name: string; role: string; teamDivision: string; hearingDate: string | null; tags: string[];
+}
+
+export interface BoardDTO {
+  counts: { open: number; hearingsThisWeek: number; serving: number; venueBans: number };
+  columns: { column: BoardColumn; cards: CardDTO[] }[];
+  freeSlots: number;
+}
+
+export interface ArchiveRowDTO {
+  caseId: string; name: string; teamDivision: string; outcome: string; hearingDate: string | null; received: string | null;
+}
+
+export type SuspensionState = 'served' | 'in_progress' | 'not_yet' | 'incomplete';
+export interface SuspensionCalc {
+  state: SuspensionState;
+  start: string | null;
+  lastDay: string | null;
+  returnDate: string | null;
+  served: number;
+  remaining: number;
+  backdateCredit: number | null;
+  label: string;
+}
+
+export interface SuspensionDTO extends SuspensionRecord { calc: SuspensionCalc }
+
+export interface LogEntryDTO { timestamp: string; email: string; tab: string; field: string; oldValue: string; newValue: string }
+
+export interface EditorLists { status: string[]; outcome: string[]; role: string[]; division: string[]; charge: string[] }
+
+export interface CaseDetailDTO {
+  record: CaseRecord;
+  maxPenalty: { weeks: number | null; life: boolean };
+  suggestedCharge: string;
+  suspension: SuspensionDTO | null;
+  history: LogEntryDTO[];
+  lists: EditorLists;
+}

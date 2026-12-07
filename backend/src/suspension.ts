@@ -1,17 +1,8 @@
 import { addDays, daysBetween } from './dates';
+import type { SuspensionCalc, SuspensionState } from '../../shared/types';
 
 export interface SuspensionInput { weeks: number | null; hearingDate: string | null; backdatedTo: string | null }
-export type SuspensionState = 'served' | 'in_progress' | 'not_yet' | 'incomplete';
-export interface SuspensionCalc {
-  state: SuspensionState;
-  start: string | null;
-  lastDay: string | null;
-  returnDate: string | null;
-  served: number;
-  remaining: number;
-  backdateCredit: number | null;
-  label: string;
-}
+export type { SuspensionCalc, SuspensionState } from '../../shared/types';
 
 export function computeSuspension(s: SuspensionInput, today: string): SuspensionCalc {
   if (s.weeks === null || s.weeks === undefined || !s.hearingDate) {
