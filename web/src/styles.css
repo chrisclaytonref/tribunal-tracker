@@ -1,0 +1,23 @@
+:root { --accent: #3b6fd8; --ban: #d64545; --bg: #f6f7f9; --text: #1f2430; --muted: #6b7280; --line: #e3e6eb; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+h1 { font-size: 1.4rem; margin: 0 0 .75rem; }
+a { color: var(--accent); }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 1rem; }
+.ban, .error { color: var(--ban); }
+.loading { padding: 2rem 1rem; text-align: center; color: var(--muted); }
+
+.signin { max-width: 22rem; margin: 15vh auto 0; text-align: center; }
+.signin-button { display: flex; justify-content: center; margin-top: 1rem; min-height: 44px; }
+
+.topbar { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; padding: .6rem 1rem; background: #fff; border-bottom: 1px solid var(--line); }
+.topbar .brand { margin-right: auto; }
+.topbar .who { color: var(--muted); font-size: .9rem; }
+button.link { background: none; border: 1px solid var(--line); border-radius: 6px; padding: .4rem .75rem; color: var(--accent); font: inherit; cursor: pointer; min-height: 36px; }
+
+.tabs { display: flex; gap: .25rem; overflow-x: auto; padding: 0 .5rem; background: #fff; border-bottom: 1px solid var(--line); }
+.tabs a { padding: .65rem .8rem; text-decoration: none; color: var(--muted); white-space: nowrap; border-bottom: 3px solid transparent; }
+.tabs a.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+
+.content { padding: 1rem; max-width: 72rem; margin: 0 auto; }
+@media (max-width: 600px) { .content { padding: .75rem; } }

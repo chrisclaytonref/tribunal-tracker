@@ -9,7 +9,8 @@
     "noEmit": true,
     "jsx": "react-jsx",
     "jsxImportSource": "preact",
-    "types": ["vitest/globals"]
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "types": ["vitest/globals", "vite/client"]
   },
   "include": ["backend", "shared", "web", "vitest.config.ts"]
 }
