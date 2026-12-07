@@ -1,0 +1,107 @@
+import { TC, FR, AS, OG, DIV, USERS } from './columns';
+import type { TabName } from './columns';
+import type { Cell, SheetPort } from './port';
+import { parseJotformDate, cellToIso } from './dates';
+import { parseCharges } from './charges';
+import type { CaseRecord, OffenceRule, Role, SuspensionRecord, UserRecord } from '../../shared/types';
+
+export interface SheetData {
+  cases: CaseRecord[];
+  suspensions: SuspensionRecord[];
+  guide: OffenceRule[];
+  divisions: Record<string, string>;
+  users: UserRecord[];
+}
+
+const str = (c: Cell | undefined): string => {
+  if (c === null || c === undefined) return '';
+  if (typeof c === 'object') return c.date;
+  return String(c).trim();
+};
+const isTrue = (c: Cell | undefined): boolean => c === true || (typeof c === 'string' && c.trim().toUpperCase() === 'TRUE');
+const rowsFrom = (all: Cell[][], first: number): { row: number; cells: Cell[] }[] =>
+  all.slice(first - 1).map((cells, i) => ({ row: first + i, cells }));
+
+function safeRead(port: SheetPort, tab: TabName): Cell[][] {
+  try { return port.readValues(tab); } catch { return []; }
+}
+
+function readGuide(port: SheetPort): OffenceRule[] {
+  return rowsFrom(port.readValues('Offence Guide'), OG.FIRST_ROW)
+    .filter((r) => str(r.cells[OG.name]) !== '')
+    .map((r) => ({
+      name: str(r.cells[OG.name]), group: str(r.cells[OG.group]),
+      maxNonOfficial: str(r.cells[OG.maxNonOfficial]), maxOfficial: str(r.cells[OG.maxOfficial]),
+    }));
+}
+
+function readUsers(port: SheetPort): UserRecord[] {
+  const roles: Role[] = ['Admin', 'Tribunal', 'Supervisor'];
+  return rowsFrom(safeRead(port, 'Users'), USERS.FIRST_ROW)
+    .filter((r) => str(r.cells[USERS.email]) !== '' && roles.includes(str(r.cells[USERS.role]) as Role))
+    .map((r) => ({
+      row: r.row, email: str(r.cells[USERS.email]).toLowerCase(), name: str(r.cells[USERS.name]),
+      role: str(r.cells[USERS.role]) as Role, active: isTrue(r.cells[USERS.active]),
+    }));
+}
+
+function readSuspensions(port: SheetPort): SuspensionRecord[] {
+  return rowsFrom(port.readValues('All Suspensions'), AS.FIRST_ROW)
+    .filter((r) => str(r.cells[AS.name]) !== '')
+    .map((r) => {
+      const w = r.cells[AS.weeks];
+      return {
+        row: r.row, name: str(r.cells[AS.name]), playerNumber: str(r.cells[AS.playerNumber]),
+        role: str(r.cells[AS.role]), team: str(r.cells[AS.team]), division: str(r.cells[AS.division]),
+        charge: str(r.cells[AS.charge]),
+        weeks: typeof w === 'number' && w > 0 ? w : null,
+        hearingDate: cellToIso(r.cells[AS.hearing] ?? null),
+        backdatedTo: cellToIso(r.cells[AS.backdate] ?? null),
+        caseId: str(r.cells[AS.caseId]),
+      };
+    });
+}
+
+function readCases(port: SheetPort, guide: OffenceRule[]): CaseRecord[] {
+  const forms = new Map<string, Cell[]>();
+  for (const r of rowsFrom(port.readValues('Form responses'), FR.FIRST_ROW)) {
+    const id = str(r.cells[FR.submissionId]);
+    if (id) forms.set(id, r.cells);
+  }
+  return rowsFrom(port.readValues('Tribunal Cases'), TC.FIRST_ROW)
+    .filter((r) => str(r.cells[TC.caseId]) !== '')
+    .map((r) => {
+      const c = r.cells;
+      const submissionId = str(c[TC.submissionId]);
+      const f = forms.get(submissionId) ?? [];
+      const witness = (n: number, role: number) => {
+        const name = str(f[n]);
+        return name ? [`${name} (${str(f[role])})`] : [];
+      };
+      const reporter = str(f[FR.reporterName]);
+      return {
+        row: r.row, caseId: str(c[TC.caseId]), submissionId,
+        received: parseJotformDate(c[TC.received] ?? null),
+        name: str(f[FR.name]) || str(c[TC.reportedPerson]),
+        role: str(f[FR.role]), under18: str(f[FR.age]) === 'Under 18',
+        team: str(f[FR.team]), section: str(f[FR.division]), venue: str(f[FR.venue]),
+        reportedBy: reporter ? `${reporter} (${str(f[FR.reporterRole])})` : '',
+        witnesses: [...witness(FR.w1Name, FR.w1Role), ...witness(FR.w2Name, FR.w2Role)],
+        charges: parseCharges(str(f[FR.chargesNonOfficial]), str(f[FR.chargesOfficial]), str(f[FR.chargesOther]), guide),
+        account: str(f[FR.account]),
+        ban: isTrue(c[TC.ban]), status: str(c[TC.status]),
+        hearingDate: cellToIso(c[TC.hearing] ?? null),
+        outcome: str(c[TC.outcome]), notes: str(c[TC.notes]),
+      };
+    });
+}
+
+export function readAll(port: SheetPort): SheetData {
+  const guide = readGuide(port);
+  const divisions: Record<string, string> = {};
+  for (const r of rowsFrom(port.readValues('Divisions'), DIV.FIRST_ROW)) {
+    const d = str(r.cells[DIV.division]);
+    if (d) divisions[d] = str(r.cells[DIV.calendar]);
+  }
+  return { cases: readCases(port, guide), suspensions: readSuspensions(port), guide, divisions, users: readUsers(port) };
+}
