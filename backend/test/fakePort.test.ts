@@ -23,3 +23,16 @@ describe('FakePort', () => {
     expect(seed().readValues('Tribunal Cases')).toEqual([['a', 'b'], ['c', 'd']]);
   });
 });
+
+describe('FakePort.appendRow', () => {
+  it('allows Users and Change Log', () => {
+    const p = seed();
+    p.appendRow('Users', ['a']);
+    p.appendRow('Change Log', ['b']);
+    expect(p.readValues('Change Log')).toEqual([['b']]);
+  });
+  it('throws read-only tab for any other tab', () => {
+    expect(() => seed().appendRow('Tribunal Cases', ['x'])).toThrow('read-only tab');
+    expect(() => seed().appendRow('All Suspensions', ['x'])).toThrow('read-only tab');
+  });
+});

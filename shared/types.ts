@@ -85,3 +85,12 @@ export interface RestrictionDTO {
 }
 export interface OutcomeDTO { name: string; charge: string; outcome: string; weeks: number | null; state: string }
 export interface SupervisorDTO { restrictions: RestrictionDTO[]; recentOutcomes: OutcomeDTO[] }
+
+export interface CaseEditable {
+  ban: boolean; status: string; hearingDate: string | null; outcome: string; notes: string;
+  weeks: number | null; backdatedTo: string | null; charge: string; playerNumber: string; division?: string;
+}
+export interface SaveCaseRequest {
+  caseId: string; submissionId: string; base: CaseEditable; changes: CaseEditable;
+  confirmOverMax?: boolean; confirmRemoveSuspension?: boolean;
+}

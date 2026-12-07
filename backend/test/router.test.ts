@@ -56,7 +56,7 @@ describe('router roles', () => {
     let locked = 0;
     const d = deps(USER_EMAILS.admin);
     d.withLock = (fn) => { locked++; return fn(); };
-    const r = handle(JSON.stringify({ token: 'ok', action: 'saveCase', payload: {} }), d);
+    const r = handle(JSON.stringify({ token: 'ok', action: 'saveSuspension', payload: {} }), d);
     expect(locked).toBe(1);
     expect(r).toEqual({ ok: false, error: { code: 'validation', message: 'not implemented' } });
   });
@@ -79,5 +79,26 @@ describe('router reads', () => {
     port.readValues = () => { throw new Error('secret sheet data'); };
     const r = handle(JSON.stringify({ token: 'ok', action: 'me' }), deps(USER_EMAILS.admin, port));
     expect(r).toEqual({ ok: false, error: { code: 'validation', message: 'Something went wrong' } });
+  });
+});
+
+describe('router saveCase', () => {
+  it('runs inside the lock, rejects a malformed payload, and saves a valid one', () => {
+    let locked = 0;
+    const port = makePort();
+    const d = deps(USER_EMAILS.tribunal, port);
+    d.withLock = (fn) => { locked++; return fn(); };
+    const bad = handle(JSON.stringify({ token: 'ok', action: 'saveCase', payload: {} }), d);
+    expect(code(bad)).toBe('validation');
+    const detail = handle(JSON.stringify({ token: 'ok', action: 'case', payload: { caseId: 'TC-002' } }), d);
+    expect(detail.ok).toBe(true);
+    const rec = (detail as { ok: true; data: { record: { submissionId: string } } }).data.record;
+    const base = { ban: false, status: 'Notice Issued', hearingDate: null, outcome: '', notes: 'FIXTURE-NOTE: parent phoned, call back Thursday.', weeks: 1, backdatedTo: '2026-10-28', charge: 'Fixture charge', playerNumber: '7', division: 'Boys U16' };
+    const r = handle(JSON.stringify({ token: 'ok', action: 'saveCase', payload: {
+      caseId: 'TC-002', submissionId: rec.submissionId, base, changes: { ...base, status: 'Complete' },
+    } }), d);
+    expect(r.ok).toBe(true);
+    expect(locked).toBe(2);
+    expect(port.writes).toHaveLength(1);
   });
 });

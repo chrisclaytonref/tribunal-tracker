@@ -1,6 +1,7 @@
 import type { SheetData } from './model';
 import type { Cell, SheetPort } from './port';
 import { LOG, AS } from './columns';
+import { readAll } from './model';
 import { highestMax, mostSerious } from './charges';
 import { computeSuspension } from './suspension';
 import { weekRange } from './dates';
@@ -102,4 +103,19 @@ export function readLog(port: SheetPort, caseId: string): LogEntryDTO[] {
       field: text(r[LOG.field]), oldValue: text(r[LOG.oldValue]), newValue: text(r[LOG.newValue]),
     }))
     .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+}
+
+export function editorLists(p: SheetPort): EditorLists {
+  return {
+    status: p.validationList('Tribunal Cases', 'I6'),
+    outcome: p.validationList('Tribunal Cases', 'K6'),
+    role: p.validationList('All Suspensions', 'D6'),
+    division: p.validationList('All Suspensions', 'F6'),
+    charge: p.validationList('All Suspensions', 'I6'),
+  };
+}
+
+/** Re-reads the sheet and builds the case detail. Throws Error('not_found') when the case is missing. */
+export function loadCaseDetail(p: SheetPort, caseId: string): CaseDetailDTO {
+  return buildCaseDetail(readAll(p), caseId, readLog(p, caseId), editorLists(p), p.today());
 }

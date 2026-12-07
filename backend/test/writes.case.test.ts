@@ -1,0 +1,166 @@
+import { describe, expect, it } from 'vitest';
+import { FakePort } from '../src/fakePort';
+import { ApiError } from '../src/errors';
+import { readAll } from '../src/model';
+import { currentEditable, firstFreeSlot, saveCase } from '../src/writes';
+import { TC } from '../src/columns';
+import { asRow, defaultTabs, PLAYER_NAMES, USER_EMAILS } from './fixtures';
+import type { CaseEditable, SaveCaseRequest, UserRecord } from '../../shared/types';
+import type { Cell } from '../src/port';
+import type { TabName } from '../src/columns';
+
+const user: UserRecord = { row: 3, email: USER_EMAILS.tribunal, name: 'Tom Tribunal', role: 'Tribunal', active: true };
+const LISTS = {
+  'Tribunal Cases!I6': ['Notice Issued', 'Hearing Date Set', 'Complete'],
+  'Tribunal Cases!K6': ['Suspension', 'Time Served', 'Charges Dismissed'],
+  'All Suspensions!D6': ['Player', 'Coach'],
+  'All Suspensions!F6': ['Boys U16', 'Girls U14'],
+  'All Suspensions!I6': ['Fighting'],
+};
+const mk = (tabs: Partial<Record<TabName, Cell[][]>> = {}): FakePort =>
+  new FakePort({ ...defaultTabs(), 'Change Log': [['header']], ...tabs }, '2026-12-07', LISTS);
+const subOf = (id: string) => readAll(mk()).cases.find((c) => c.caseId === id)!.submissionId;
+const req = (port: FakePort, caseId: string, changes: Partial<CaseEditable>, extra: Partial<SaveCaseRequest> = {}): SaveCaseRequest => {
+  const base = currentEditable(readAll(port), caseId);
+  return { caseId, submissionId: subOf(caseId), base, changes: { ...base, ...changes }, ...extra };
+};
+const err = (fn: () => unknown): ApiError => {
+  try { fn(); } catch (e) { return e as ApiError; }
+  throw new Error('expected an error');
+};
+const logRows = (p: FakePort) => p.readValues('Change Log').slice(1);
+
+describe('saveCase', () => {
+  it('status change writes only column 9 of the right row and logs old and new', () => {
+    const p = mk();
+    const out = saveCase(p, user, req(p, 'TC-002', { status: 'Hearing Date Set' }));
+    expect(p.writes).toEqual([{ tab: 'Tribunal Cases', row: 7, col: TC.status + 1, values: [['Hearing Date Set']] }]);
+    expect(logRows(p)).toEqual([[p.nowIso(), user.email, 'TC-002', 'Tribunal Cases', 'status', 'Notice Issued', 'Hearing Date Set']]);
+    expect(out.record.status).toBe('Hearing Date Set');
+    expect(out.history).toHaveLength(1);
+  });
+
+  it('mismatched Submission ID is a conflict and nothing is written', () => {
+    const p = mk();
+    const r = req(p, 'TC-002', { status: 'Complete' }, { submissionId: 'SUB-WRONG' });
+    const e = err(() => saveCase(p, user, r));
+    expect(e.code).toBe('conflict');
+    expect(e.message).toBe("This case's row no longer matches its report. Ask an admin to check the sheet.");
+    expect(p.writes).toEqual([]);
+    expect(logRows(p)).toEqual([]);
+  });
+
+  it('stale base is a conflict and nothing is written', () => {
+    const p = mk();
+    const r = req(p, 'TC-002', { notes: 'new' });
+    r.base = { ...r.base, status: 'Complete' };
+    const e = err(() => saveCase(p, user, r));
+    expect(e.code).toBe('conflict');
+    expect(e.message).toBe('Someone else updated this case. Reload to see their changes.');
+    expect(p.writes).toEqual([]);
+    expect(logRows(p)).toEqual([]);
+  });
+
+  it('treats null and empty string as equal when comparing base', () => {
+    const p = mk();
+    const r = req(p, 'TC-005', { status: 'Complete' });
+    r.base = { ...r.base, division: undefined, charge: '', hearingDate: null };
+    expect(() => saveCase(p, user, r)).not.toThrow();
+  });
+
+  it('suspension without a hearing date is a validation error', () => {
+    const p = mk();
+    const e = err(() => saveCase(p, user, req(p, 'TC-005', { outcome: 'Suspension', weeks: 8, charge: 'Fighting', playerNumber: '3', division: 'Boys U16' })));
+    expect(e.code).toBe('validation');
+    expect(e.message).toBe('Set a hearing date before recording a suspension.');
+    expect(p.writes).toEqual([]);
+  });
+
+  it('over the maximum needs confirmation, then saves', () => {
+    const p = mk();
+    const e = err(() => saveCase(p, user, req(p, 'TC-003', { outcome: 'Suspension', weeks: 120 })));
+    expect(e.code).toBe('confirm_needed');
+    expect(e.message).toBe('120 weeks is more than the maximum for these charges (104 weeks). Save anyway?');
+    expect(p.writes).toEqual([]);
+    const out = saveCase(p, user, req(p, 'TC-003', { outcome: 'Suspension', weeks: 120 }, { confirmOverMax: true }));
+    expect(out.suspension?.weeks).toBe(120);
+    expect(out.record.outcome).toBe('Suspension');
+  });
+
+  it('creates a suspension in the first blank slot with U = caseId', () => {
+    const p = mk();
+    expect(firstFreeSlot(readAll(p))).toBe(10);
+    const out = saveCase(p, user, req(p, 'TC-004', {
+      outcome: 'Suspension', weeks: 4, hearingDate: '2026-12-08', charge: 'Fighting', playerNumber: '12', division: 'Boys U16',
+    }));
+    const row = p.readValues('All Suspensions')[9];
+    expect(row[1]).toBe(PLAYER_NAMES[3]);
+    expect(row[2]).toBe('12');
+    expect(row[3]).toBe('Player');
+    expect(row[4]).toBe('Southside Sharks');
+    expect(row[5]).toBe('Boys U16');
+    expect(row[8]).toBe('Fighting');
+    expect(row[9]).toBe(4);
+    expect(row[10]).toEqual({ date: '2026-12-08' });
+    expect(row[20]).toBe('TC-004');
+    expect(out.suspension?.row).toBe(10);
+    const fields = logRows(p).filter((r) => r[3] === 'All Suspensions').map((r) => r[4]);
+    expect(fields.sort()).toEqual(['charge', 'division', 'playerNumber', 'weeks']);
+    expect(logRows(p).some((r) => r[3] === 'Tribunal Cases' && r[4] === 'outcome')).toBe(true);
+  });
+
+  it('rejects a division that is not in the list, before writing', () => {
+    const p = mk();
+    const e = err(() => saveCase(p, user, req(p, 'TC-004', { outcome: 'Suspension', weeks: 4, hearingDate: '2026-12-08', division: 'Nope' })));
+    expect(e.code).toBe('validation');
+    expect(e.message).toBe('Choose a division for the suspension.');
+    expect(p.writes).toEqual([]);
+    const e2 = err(() => saveCase(p, user, req(p, 'TC-004', { outcome: 'Suspension', weeks: 4, hearingDate: '2026-12-08' })));
+    expect(e2.code).toBe('validation');
+  });
+
+  it('all 40 slots full is no_slots and nothing is written', () => {
+    const full: Cell[][] = [[], [], [], [], []];
+    for (let i = 0; i < 40; i++) full.push(asRow(`Filler Person${i}`, 1, { date: '2026-11-01' }, null, `X-${i}`));
+    const p = mk({ 'All Suspensions': full });
+    expect(firstFreeSlot(readAll(p))).toBeNull();
+    const e = err(() => saveCase(p, user, req(p, 'TC-004', {
+      outcome: 'Suspension', weeks: 4, hearingDate: '2026-12-08', charge: 'Fighting', playerNumber: '12', division: 'Boys U16',
+    })));
+    expect(e.code).toBe('no_slots');
+    expect(e.message).toBe('No free suspension slots left in the sheet. Ask the sheet owner to add more.');
+    expect(p.writes).toEqual([]);
+    expect(logRows(p)).toEqual([]);
+  });
+
+  describe('removing a linked suspension', () => {
+    const withSuspensionOutcome = () => {
+      const tabs = defaultTabs();
+      tabs['Tribunal Cases']![7][TC.outcome] = 'Suspension'; // TC-003, row 8
+      return mk({ 'Tribunal Cases': tabs['Tribunal Cases'] });
+    };
+    it('needs confirmation, and writes nothing without it', () => {
+      const p = withSuspensionOutcome();
+      const e = err(() => saveCase(p, user, req(p, 'TC-003', { outcome: 'Time Served' })));
+      expect(e.code).toBe('confirm_needed');
+      expect(e.message).toBe("This will remove Charlie Mockford's suspension. Continue?");
+      expect(p.writes).toEqual([]);
+    });
+    it('with confirmation clears the input columns to null', () => {
+      const p = withSuspensionOutcome();
+      const out = saveCase(p, user, req(p, 'TC-003', { outcome: 'Time Served' }, { confirmRemoveSuspension: true }));
+      const row = p.readValues('All Suspensions')[7];
+      for (const i of [1, 2, 3, 4, 5, 8, 9, 10, 11, 20]) expect(row[i]).toBeNull();
+      expect(out.suspension).toBeNull();
+      expect(logRows(p).some((r) => r[3] === 'All Suspensions' && r[4] === 'weeks' && r[5] === '2' && r[6] === '')).toBe(true);
+    });
+  });
+
+  it('never writes a formula column (FakePort would throw)', () => {
+    const p = mk();
+    expect(() => saveCase(p, user, req(p, 'TC-002', {
+      ban: true, status: 'Complete', hearingDate: '2026-12-09', outcome: 'Time Served', notes: 'x',
+    }))).not.toThrow();
+    for (const w of p.writes) expect(['Tribunal Cases', 'All Suspensions']).toContain(w.tab);
+  });
+});

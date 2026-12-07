@@ -39,6 +39,7 @@ export class FakePort implements SheetPort {
   }
 
   appendRow(tab: TabName, values: Cell[]): void {
+    if (tab !== 'Users' && tab !== 'Change Log') throw new Error('read-only tab');
     (this.tabs[tab] ??= []).push(values);
   }
 

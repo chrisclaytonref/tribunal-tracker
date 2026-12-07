@@ -2,9 +2,10 @@ import type { SheetPort } from './port';
 import { ApiError } from './errors';
 import { findActiveUser, verifyIdToken, type TokenInfoFetcher } from './auth';
 import { readAll, readUsers } from './model';
-import { buildArchive, buildBoard, buildCaseDetail, buildSuspensions, readLog } from './views';
+import { buildArchive, buildBoard, buildSuspensions, loadCaseDetail } from './views';
+import { saveCase } from './writes';
 import { buildSupervisorView } from './supervisor';
-import type { ApiResponse, EditorLists, Role, UserRecord } from '../../shared/types';
+import type { ApiResponse, Role, SaveCaseRequest, UserRecord } from '../../shared/types';
 
 export { ApiError } from './errors';
 
@@ -44,15 +45,8 @@ const ACTIONS: Record<string, ActionDef> = {
       const caseId = (payload as { caseId?: unknown } | null)?.caseId;
       if (typeof caseId !== 'string' || !caseId) throw new ApiError('validation', 'caseId is required');
       const p = deps.port;
-      const lists: EditorLists = {
-        status: p.validationList('Tribunal Cases', 'I6'),
-        outcome: p.validationList('Tribunal Cases', 'K6'),
-        role: p.validationList('All Suspensions', 'D6'),
-        division: p.validationList('All Suspensions', 'F6'),
-        charge: p.validationList('All Suspensions', 'I6'),
-      };
       try {
-        return buildCaseDetail(readAll(p), caseId, readLog(p, caseId), lists, p.today());
+        return loadCaseDetail(p, caseId);
       } catch (e) {
         if (e instanceof Error && e.message === 'not_found') throw new ApiError('not_found', 'Case not found');
         throw e;
@@ -60,8 +54,19 @@ const ACTIONS: Record<string, ActionDef> = {
     },
   },
   users: { roles: ADMIN, run: ({ deps }) => readUsers(deps.port) },
-  // Replaced by Tasks 7-8.
-  saveCase: { roles: STAFF, write: true, run: notImplemented },
+  // saveCase is Task 7; the rest are replaced by Task 8.
+  saveCase: {
+    roles: STAFF,
+    write: true,
+    run: ({ deps, user, payload }) => {
+      const r = payload as Partial<SaveCaseRequest> | null;
+      if (!r || typeof r.caseId !== 'string' || !r.caseId || typeof r.submissionId !== 'string' || !r.submissionId
+        || !r.base || typeof r.base !== 'object' || !r.changes || typeof r.changes !== 'object') {
+        throw new ApiError('validation', 'caseId, submissionId, base and changes are required');
+      }
+      return saveCase(deps.port, user, r as SaveCaseRequest);
+    },
+  },
   saveSuspension: { roles: STAFF, write: true, run: notImplemented },
   removeSuspension: { roles: STAFF, write: true, run: notImplemented },
   saveUser: { roles: ADMIN, write: true, run: notImplemented },
