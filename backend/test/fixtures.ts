@@ -92,7 +92,7 @@ const tcRow = (c: CaseSpec): Cell[] => place(14, {
   [TC.outcome]: c.outcome, [TC.notes]: c.notes,
 });
 
-const asRow = (name: string, weeks: Cell, hearing: Cell, backdate: Cell, caseId: string, n = '7'): Cell[] => place(21, {
+export const asRow = (name: string, weeks: Cell, hearing: Cell, backdate: Cell, caseId: string, n = '7'): Cell[] => place(21, {
   [AS.name]: name, [AS.playerNumber]: n, [AS.role]: 'Player', [AS.team]: 'Fixture Team', [AS.division]: 'Boys U16',
   [AS.charge]: 'Fixture charge', [AS.weeks]: weeks, [AS.hearing]: hearing, [AS.backdate]: backdate, [AS.caseId]: caseId,
 });

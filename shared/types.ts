@@ -74,3 +74,14 @@ export interface CaseDetailDTO {
   history: LogEntryDTO[];
   lists: EditorLists;
 }
+
+export type CompetitionGroup = 'Senior (Sun-Thu)' | 'Junior Saturday' | 'Junior Sunday' | 'Junior Tuesday';
+
+export interface RestrictionDTO {
+  name: string; role: string; team: string; division: string;
+  group: CompetitionGroup | null; // null = show under every chip
+  kind: 'suspension' | 'venue_ban' | 'life_ban'; reason: string;
+  served: number | null; weeks: number | null; returnDate: string | null; endsThisWeek: boolean;
+}
+export interface OutcomeDTO { name: string; charge: string; outcome: string; weeks: number | null; state: string }
+export interface SupervisorDTO { restrictions: RestrictionDTO[]; recentOutcomes: OutcomeDTO[] }

@@ -1,0 +1,131 @@
+import { describe, it, expect } from 'vitest';
+import { buildSupervisorView } from '../src/supervisor';
+import { readAll } from '../src/model';
+import { filterRestrictions } from '../../shared/supervisorFilter';
+import type { RestrictionDTO } from '../../shared/types';
+import {
+  makePort, asRow, ACCOUNT_TEXT, REPORTER_NAMES, REPORTER_EMAILS, WITNESS_NAMES, NOTES_TEXT, PLAYER_NAMES,
+} from './fixtures';
+
+const TODAY = '2026-12-07'; // Monday; week is 2026-12-07 .. 2026-12-13
+const SUSPENDED = ['Sierra Servingham', 'Tango Endsoon', 'Uniform Notyet', 'Victor Weeksblank', 'Whiskey Alreadyserved'];
+
+const tabs = () => ({
+  'All Suspensions': [
+    ...Array.from({ length: 5 }, () => [] as never[]),
+    asRow(SUSPENDED[0], 10, { date: '2026-11-23' }, null, ''),   // in progress, ends 2027-01-31
+    asRow(SUSPENDED[1], 1, { date: '2026-12-02' }, null, ''),    // not yet (0 full weeks), last day 2026-12-08
+    asRow(SUSPENDED[2], 3, { date: '2026-12-10' }, null, ''),    // not yet
+    asRow(SUSPENDED[3], null, { date: '2026-12-01' }, null, ''), // weeks blank -> incomplete
+    asRow(SUSPENDED[4], 2, { date: '2026-10-01' }, null, ''),    // served
+  ],
+});
+
+const build = () => {
+  const port = makePort({ tabs: tabs() });
+  const data = readAll(port);
+  return { data, view: buildSupervisorView(data, TODAY) };
+};
+
+describe('buildSupervisorView', () => {
+  it('fixture sanity: notes text sits on a pending, non-ban case', () => {
+    const { data } = build();
+    const c = data.cases.find((x) => x.notes === NOTES_TEXT);
+    expect(c).toBeDefined();
+    expect(c!.status).not.toBe('Complete');
+    expect(c!.ban).toBe(false);
+    expect(data.cases.filter((x) => x.status !== 'Complete' && !x.ban && x.outcome === '').length).toBeGreaterThan(0);
+  });
+
+  it('exposes none of the private case data', () => {
+    const { view } = build();
+    const json = JSON.stringify(view);
+    for (const secret of [ACCOUNT_TEXT, NOTES_TEXT, ...REPORTER_NAMES, ...REPORTER_EMAILS, ...WITNESS_NAMES]) {
+      expect(json).not.toContain(secret);
+    }
+    // pending cases without a ban: Alpha, Bravo, Charlie; dismissed case: Delta
+    for (const n of PLAYER_NAMES.slice(0, 4)) expect(json).not.toContain(n);
+  });
+
+  it('only emits the DTO keys', () => {
+    const { view } = build();
+    const rKeys = ['name', 'role', 'team', 'division', 'group', 'kind', 'reason', 'served', 'weeks', 'returnDate', 'endsThisWeek'].sort();
+    const oKeys = ['name', 'charge', 'outcome', 'weeks', 'state'].sort();
+    expect(view.restrictions.length).toBeGreaterThan(0);
+    expect(view.recentOutcomes.length).toBeGreaterThan(0);
+    for (const r of view.restrictions) expect(Object.keys(r).sort()).toEqual(rKeys);
+    for (const o of view.recentOutcomes) expect(Object.keys(o).sort()).toEqual(oKeys);
+  });
+
+  it('lists active suspensions only, soonest ending first, then venue bans, then life bans', () => {
+    const { view } = build();
+    expect(view.restrictions.map((r) => [r.kind, r.name])).toEqual([
+      ['suspension', SUSPENDED[1]],
+      ['suspension', SUSPENDED[2]],
+      ['suspension', SUSPENDED[0]],
+      ['venue_ban', PLAYER_NAMES[4]],
+      ['life_ban', PLAYER_NAMES[5]],
+    ]);
+    const names = view.restrictions.map((r) => r.name);
+    expect(names).not.toContain(SUSPENDED[3]); // weeks blank
+    expect(names).not.toContain(SUSPENDED[4]); // served
+  });
+
+  it('shows the venue ban and life ban under every group', () => {
+    const { view } = build();
+    const vb = view.restrictions.find((r) => r.kind === 'venue_ban')!;
+    expect(vb.group).toBeNull();
+    expect(vb.reason).toBe('Venue ban pending hearing');
+    expect(vb.team).toBe('Central Bears');
+    expect(vb.division).toBe('1');
+    const lb = view.restrictions.find((r) => r.kind === 'life_ban')!;
+    expect(lb.group).toBeNull();
+    expect(lb.reason).toBe('Life ban');
+  });
+
+  it('includes the hearing date in a venue ban reason when set', () => {
+    const port = makePort({ tabs: tabs() });
+    const data = readAll(port);
+    data.cases.find((c) => c.ban)!.hearingDate = '2026-12-14';
+    const vb = buildSupervisorView(data, TODAY).restrictions.find((r) => r.kind === 'venue_ban')!;
+    expect(vb.reason).toBe('Venue ban pending hearing on 2026-12-14');
+  });
+
+  it('flags suspensions ending this week and maps the group', () => {
+    const { view } = build();
+    const ends = view.restrictions.find((r) => r.name === SUSPENDED[1])!;
+    expect(ends.endsThisWeek).toBe(true);
+    expect(ends.group).toBe('Junior Saturday');
+    expect(ends.weeks).toBe(1);
+    expect(ends.returnDate).toBe('2026-12-09');
+    const later = view.restrictions.find((r) => r.name === SUSPENDED[0])!;
+    expect(later.endsThisWeek).toBe(false);
+    expect(later.served).toBe(2);
+  });
+
+  it('recent outcomes: complete cases with a real outcome, never dismissed', () => {
+    const { view } = build();
+    expect(view.recentOutcomes).toHaveLength(1);
+    expect(view.recentOutcomes[0]).toMatchObject({ name: PLAYER_NAMES[5], outcome: 'Life Ban', charge: 'Cheating' });
+  });
+});
+
+describe('filterRestrictions', () => {
+  const mk = (o: Partial<RestrictionDTO>): RestrictionDTO => ({
+    name: 'X', role: 'Player', team: 'T', division: 'D', group: null, kind: 'suspension', reason: '',
+    served: null, weeks: null, returnDate: null, endsThisWeek: false, ...o,
+  });
+  const list = [
+    mk({ name: 'Dan Cosgrove', team: 'Hawks', group: 'Senior (Sun-Thu)' }),
+    mk({ name: 'Dan Cosmo', team: 'Owls', group: 'Junior Sunday' }),
+    mk({ name: 'Dan Cosby', team: 'Wolves', group: null, kind: 'venue_ban' }),
+    mk({ name: 'Eve Other', team: 'Hawks Juniors', group: 'Junior Saturday' }),
+  ];
+  it('keeps group-null entries under a specific group', () => {
+    expect(filterRestrictions(list, 'dan cos', 'Senior (Sun-Thu)').map((r) => r.name)).toEqual(['Dan Cosgrove', 'Dan Cosby']);
+  });
+  it('trims, ignores case, matches name or team, empty matches all', () => {
+    expect(filterRestrictions(list, '  HAWKS ', 'All').map((r) => r.name)).toEqual(['Dan Cosgrove', 'Eve Other']);
+    expect(filterRestrictions(list, '   ', 'All')).toHaveLength(4);
+  });
+});
