@@ -30,7 +30,7 @@ function readGuide(port: SheetPort): OffenceRule[] {
     }));
 }
 
-function readUsers(port: SheetPort): UserRecord[] {
+export function readUsers(port: SheetPort): UserRecord[] {
   const roles: Role[] = ['Admin', 'Tribunal', 'Supervisor'];
   return rowsFrom(port.readValues('Users'), USERS.FIRST_ROW)
     .filter((r) => str(r.cells[USERS.email]) !== '' && roles.includes(str(r.cells[USERS.role]) as Role))
