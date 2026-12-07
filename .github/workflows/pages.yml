@@ -23,6 +23,19 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Check the site settings are set
+        env:
+          VITE_SCRIPT_URL: ${{ vars.VITE_SCRIPT_URL }}
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+        run: |
+          missing=0
+          for v in VITE_SCRIPT_URL VITE_GOOGLE_CLIENT_ID; do
+            if [ -z "${!v}" ]; then
+              echo "::error::The repository variable $v is empty. Add it under Settings -> Secrets and variables -> Actions -> Variables (see docs/SETUP.md section 5)."
+              missing=1
+            fi
+          done
+          exit $missing
       - run: npm ci
       - run: npm test
       - run: npm run build:web

@@ -4,3 +4,5 @@ web/dist
 .superpowers
 .clasp.json
 *.xlsx
+.env
+.env.*

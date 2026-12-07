@@ -24,6 +24,7 @@ The OAuth client is what lets people sign in to the app with their Google accoun
 6. Under `Authorised JavaScript origins` click `Add URI` and enter `https://<github-user>.github.io`.
 7. Click `Create` and copy the `Client ID` (a long text ending in `.apps.googleusercontent.com`).
 8. Keep this Client ID. You will use it twice: in section 3 (Script Property `GOOGLE_CLIENT_ID`) and in section 5 (GitHub variable `VITE_GOOGLE_CLIENT_ID`).
+9. Publish the consent screen. A new consent screen starts in `Testing`, and then only listed test users can sign in (everyone else sees "access_denied: app is being tested"). Open `APIs & Services` -> `OAuth consent screen` (in newer consoles: `Google Auth Platform` -> `Audience`). Under `Publishing status` click `Publish app` and confirm, so the status changes from `Testing` to `In production`. The app only asks for basic sign-in (name and email), so Google does not need to verify it.
 
 ## 3. Deploy the script
 
@@ -32,11 +33,13 @@ Do this from the sheet owner's Google account.
 1. Open the sheet, then `Extensions` -> `Apps Script`.
 2. Click `Project Settings` (the gear icon). Copy the `Script ID`.
 3. In the project folder on your computer, copy `.clasp.json.example` to a new file named `.clasp.json`. Replace `<from Apps Script project settings>` with the Script ID. (`.clasp.json` is kept out of Git on purpose.)
-4. In a terminal in the project folder run `npx clasp login` and sign in as the owner, then run `npm run push`. This uploads the backend code.
-5. Back in the Apps Script page, `Project Settings` -> `Script Properties` -> `Add script property`. Property: `GOOGLE_CLIENT_ID`. Value: the Client ID from section 2. Save.
-6. Click `Deploy` -> `New deployment`. Click the gear next to `Select type` and choose `Web app`.
-7. Set `Execute as` to `Me` and `Who has access` to `Anyone`. Click `Deploy` and approve the permission prompts.
-8. Copy the `Web app` URL. This is the value for `VITE_SCRIPT_URL` in section 5.
+4. Check the sheet's Apps Script project has no code you need. In the Apps Script page look at the `Files` list on the left. `npm run push` replaces **every** file in this project with the app's code. If there is anything other than one empty `Code.gs` (an empty `myFunction`), for example a custom function the sheet's formulas use, **stop here and ask a developer**: pushing would delete it and could break the sheet.
+5. Turn on the Apps Script API for the owner's account (clasp needs it): go to `script.google.com/home/usersettings`, set `Google Apps Script API` to `On`.
+6. In a terminal in the project folder run `npx clasp login` and sign in as the owner, then run `npm run push`. This uploads the backend code.
+7. Back in the Apps Script page, `Project Settings` -> `Script Properties` -> `Add script property`. Property: `GOOGLE_CLIENT_ID`. Value: the Client ID from section 2. Save.
+8. Click `Deploy` -> `New deployment`. Click the gear next to `Select type` and choose `Web app`.
+9. Set `Execute as` to `Me` and `Who has access` to `Anyone`. Click `Deploy` and approve the permission prompts. The first time, Google shows "Google hasn't verified this app". This is expected for your own script: click `Advanced`, then `Go to <project name> (unsafe)`, then `Allow`.
+10. Copy the `Web app` URL. This is the value for `VITE_SCRIPT_URL` in section 5.
 
 ## 4. Add the first admin
 
