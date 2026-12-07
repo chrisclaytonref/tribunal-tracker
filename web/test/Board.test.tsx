@@ -1,0 +1,69 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, cleanup } from '@testing-library/preact';
+import type { BoardDTO } from '../../shared/types';
+
+const callMock = vi.fn();
+vi.mock('../src/api', () => ({
+  call: (...a: unknown[]) => callMock(...a),
+  ApiError: class ApiError extends Error { code: string; constructor(code: string, message: string) { super(message); this.code = code; } },
+}));
+
+import { Board } from '../src/screens/Board';
+
+const COLS = ['New report', 'Notice issued', 'Info requested', 'Hearing set', 'Delayed', 'Escalated'] as const;
+function board(freeSlots: number): BoardDTO {
+  return {
+    counts: { open: 7, hearingsThisWeek: 2, serving: 6, venueBans: 1 },
+    columns: COLS.map((column) => ({
+      column,
+      cards: column === 'Hearing set'
+        ? [{ caseId: 'TC-026', name: 'Alex Example', role: 'Player', teamDivision: 'Rockets / Senior', hearingDate: '2026-12-14', tags: ['Venue ban'] }]
+        : [],
+    })),
+    freeSlots,
+  };
+}
+
+describe('Board', () => {
+  beforeEach(() => { cleanup(); callMock.mockReset(); window.location.hash = ''; });
+
+  it('shows Loading… then six columns in order, tiles and a Venue ban tag', async () => {
+    callMock.mockResolvedValue(board(10));
+    render(<Board />);
+    expect(screen.getByText('Loading…')).toBeTruthy();
+    await screen.findByText(/TC-026/);
+    const heads = Array.from(document.querySelectorAll('.col h2')).map((h) => h.textContent);
+    expect(heads).toEqual(['New report · 0', 'Notice issued · 0', 'Info requested · 0', 'Hearing set · 1', 'Delayed · 0', 'Escalated · 0']);
+    expect(screen.getByText('Open cases')).toBeTruthy();
+    expect(screen.getByText('Hearings this week')).toBeTruthy();
+    expect(screen.getByText('Serving suspensions')).toBeTruthy();
+    expect(screen.getByText('Venue bans in force')).toBeTruthy();
+    expect(screen.getByText('Venue ban').className).toContain('red');
+    expect(screen.getByText(/14 Dec 2026/)).toBeTruthy();
+  });
+
+  it('clicking a card goes to the case page', async () => {
+    callMock.mockResolvedValue(board(10));
+    render(<Board />);
+    fireEvent.click(await screen.findByText(/TC-026/));
+    expect(window.location.hash).toBe('#/case/TC-026');
+  });
+
+  it('shows the slot banner at 3 free slots but not at 10', async () => {
+    callMock.mockResolvedValue(board(3));
+    render(<Board />);
+    await screen.findByText(/TC-026/);
+    expect(screen.getByText('Only 3 suspension slots left in the sheet. Ask the sheet owner to add more (see SETUP.md).')).toBeTruthy();
+    cleanup();
+    callMock.mockResolvedValue(board(10));
+    render(<Board />);
+    await screen.findByText(/TC-026/);
+    expect(screen.queryByText(/suspension slots left/)).toBeNull();
+  });
+
+  it('shows the error message when the fetch fails', async () => {
+    callMock.mockRejectedValue(new Error('Could not reach the tribunal server. Try again.'));
+    render(<Board />);
+    expect(await screen.findByText('Could not reach the tribunal server. Try again.')).toBeTruthy();
+  });
+});

@@ -21,6 +21,9 @@ vi.mock('../src/api', () => ({
   ApiError: class ApiError extends Error { code: string; constructor(code: string, message: string) { super(message); this.code = code; } },
 }));
 
+// Routing tests only need a stand-in for the real Board screen (covered in Board.test.tsx).
+vi.mock('../src/screens/Board', () => ({ Board: () => <h1>Board</h1> }));
+
 import { App } from '../src/App';
 import * as auth from '../src/auth';
 
