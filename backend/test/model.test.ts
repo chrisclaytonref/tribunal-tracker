@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readAll } from '../src/model';
-import { defaultTabs, makePort, GUIDE_RULES, PLAYER_NAMES, REPORTER_NAMES, WITNESS_NAMES, ACCOUNT_TEXT } from './fixtures';
+import { asRow, defaultTabs, makePort, GUIDE_RULES, PLAYER_NAMES, REPORTER_NAMES, WITNESS_NAMES, ACCOUNT_TEXT } from './fixtures';
 
 describe('readAll', () => {
   const data = readAll(makePort());
@@ -37,6 +37,16 @@ describe('readAll', () => {
     expect(data.suspensions[0]).toMatchObject({ row: 6, weeks: 40, hearingDate: '2026-11-26', backdatedTo: null, caseId: 'TC-001' });
     expect(data.suspensions[1].backdatedTo).toBe('2026-10-28');
     expect(data.suspensions[3].caseId).toBe('');
+  });
+
+  it('leaves a blank-name row that still holds data out of suspensions and out of freeSlotRows', () => {
+    const t = defaultTabs();
+    t['All Suspensions']![9] = asRow('', 3, null, null, 'TC-009'); // row 10
+    const d = readAll(makePort({ tabs: t }));
+    expect(d.suspensions).toHaveLength(4);
+    expect(d.suspensions.map((s) => s.name)).toEqual(data.suspensions.map((s) => s.name));
+    expect(d.suspensions.some((s) => s.row === 10)).toBe(false);
+    expect(d.freeSlotRows).not.toContain(10);
   });
 
   it('reads guide, divisions, users', () => {
