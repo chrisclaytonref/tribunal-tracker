@@ -63,6 +63,10 @@ describe('saveSuspension, new', () => {
   it('requires a role from the list', () => rejects({ role: 'Mascot' }, 'Choose a role from the list.'));
   it('requires a division from the list', () => rejects({ division: '' }, 'Choose a division for the suspension.'));
   it('requires a charge from the list', () => rejects({ charge: 'Jaywalking' }, 'Choose a charge from the list.'));
+  it('rejects a blank charge even when the sheet list has a blank entry', () => {
+    const p = new FakePort({ ...defaultTabs(), 'Change Log': [['header']] }, '2026-12-07', { ...LISTS, 'All Suspensions!I6': ['', 'Fighting'] });
+    rejects({ charge: '' }, 'Choose a charge from the list.', 'validation', p);
+  });
   it('requires weeks to be a whole number of 1 or more', () => {
     for (const weeks of [null, 0, -2, 1.5]) rejects({ weeks }, 'Weeks must be a whole number of 1 or more.');
   });

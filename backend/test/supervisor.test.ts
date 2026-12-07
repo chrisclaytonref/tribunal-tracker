@@ -88,7 +88,37 @@ describe('buildSupervisorView', () => {
     const data = readAll(port);
     data.cases.find((c) => c.ban)!.hearingDate = '2026-12-14';
     const vb = buildSupervisorView(data, TODAY).restrictions.find((r) => r.kind === 'venue_ban')!;
-    expect(vb.reason).toBe('Venue ban pending hearing on 2026-12-14');
+    expect(vb.reason).toBe('Venue ban pending hearing on 14 Dec 2026');
+  });
+
+  it('never lists a Charges Dismissed case, even with the ban ticked and not Complete (any case or spacing)', () => {
+    for (const outcome of ['Charges Dismissed', '  charges dismissed ', 'CHARGES DISMISSED']) {
+      const data = readAll(makePort({ tabs: tabs() }));
+      const c = data.cases.find((x) => x.ban)!;
+      c.outcome = outcome;
+      expect(c.status).not.toBe('Complete');
+      const view = buildSupervisorView(data, TODAY);
+      expect(view.restrictions.map((r) => r.name)).not.toContain(c.name);
+      expect(JSON.stringify(view)).not.toContain(c.name);
+    }
+  });
+
+  it('never lists a Complete Charges Dismissed case in recent outcomes, whatever its casing', () => {
+    const data = readAll(makePort({ tabs: tabs() }));
+    const c = data.cases.find((x) => x.caseId === 'TC-004')!;
+    c.status = 'Complete';
+    c.outcome = ' charges DISMISSED';
+    expect(JSON.stringify(buildSupervisorView(data, TODAY))).not.toContain(c.name);
+  });
+
+  it('shows a life ban whether or not the case is marked Complete', () => {
+    const data = readAll(makePort({ tabs: tabs() }));
+    const c = data.cases.find((x) => x.caseId === 'TC-002')!;
+    c.outcome = 'life ban ';
+    expect(c.status).not.toBe('Complete');
+    const lb = buildSupervisorView(data, TODAY).restrictions.filter((r) => r.kind === 'life_ban').map((r) => r.name);
+    expect(lb).toContain(c.name);
+    expect(lb).toContain(PLAYER_NAMES[5]);
   });
 
   it('flags suspensions ending this week and maps the group', () => {

@@ -106,11 +106,16 @@ export function saveCase(port: SheetPort, user: UserRecord, req: SaveCaseRequest
   const creating = wantsSusp && weeks > 0 && !linked;
   const updating = wantsSusp && linked !== null;
   const clearing = linked !== null && cur.outcome === 'Suspension' && !wantsSusp;
-  const lists = { division: port.validationList('All Suspensions', 'F6') };
+  const lists = editorLists(port);
   const divisionChanged = ch.division !== undefined && !same(ch.division, cur.division);
   const badDivision = ch.division === undefined || !lists.division.includes(ch.division);
+  const badCharge = !ch.charge || !lists.charge.includes(ch.charge);
+  // A changed status or outcome must come from the sheet's list; blank clears it. Unchanged values are left alone.
+  const offList = (f: 'status' | 'outcome') => !same(ch[f], cur[f]) && ch[f] !== '' && !lists[f].includes(ch[f]);
 
   // 3 and 4. Every check happens before the first write.
+  if (offList('status')) throw new ApiError('validation', 'Choose a status from the list.');
+  if (offList('outcome')) throw new ApiError('validation', 'Choose an outcome from the list.');
   if (wantsSusp && weeks > 0) {
     if (!ch.hearingDate) throw new ApiError('validation', 'Set a hearing date before recording a suspension.');
     const max = highestMax(c.charges);
@@ -124,6 +129,9 @@ export function saveCase(port: SheetPort, user: UserRecord, req: SaveCaseRequest
   }
   if (creating && badDivision) throw new ApiError('validation', 'Choose a division for the suspension.');
   if (updating && divisionChanged && badDivision) throw new ApiError('validation', 'Choose a division for the suspension.');
+  if ((creating || (updating && !same(ch.charge, cur.charge))) && badCharge) {
+    throw new ApiError('validation', 'Choose a charge from the list.');
+  }
   if (clearing && !req.confirmRemoveSuspension) {
     throw new ApiError('confirm_needed', `This will remove ${linked!.name}'s suspension. Continue?`);
   }
@@ -149,6 +157,7 @@ export function saveCase(port: SheetPort, user: UserRecord, req: SaveCaseRequest
       charge: ch.charge, weeks, hearingDate: ch.hearingDate, backdatedTo: ch.backdatedTo, caseId: c.caseId,
     });
     logSusp(cur, { weeks, backdatedTo: ch.backdatedTo, charge: ch.charge, playerNumber: ch.playerNumber, division: ch.division });
+    appendLog(port, user, c.caseId, 'All Suspensions', 'hearingDate', null, ch.hearingDate);
   } else if (updating) {
     const after: Partial<Record<SuspField, Scalar>> = {};
     for (const f of SUSP_FIELDS) {
@@ -158,9 +167,8 @@ export function saveCase(port: SheetPort, user: UserRecord, req: SaveCaseRequest
     }
     logSusp(cur, after);
   } else if (clearing) {
-    const row = linked!.row;
-    clearSuspensionInputs(port, row);
-    logSusp(cur, { weeks: null, backdatedTo: null, charge: '', playerNumber: '', division: '' });
+    clearSuspensionInputs(port, linked!.row);
+    logSuspensionChanges(port, user, c.caseId, suspensionInput(linked!), null);
   }
   if (syncHearing) {
     port.writeCells('All Suspensions', linked!.row, AS_HEARING_COL, [[dateCell(ch.hearingDate)]]);
@@ -239,7 +247,7 @@ export function saveSuspension(port: SheetPort, user: UserRecord, req: SaveSuspe
   if (!v.name) throw new ApiError('validation', "Enter the person's name.");
   if (!lists.role.includes(v.role)) throw new ApiError('validation', 'Choose a role from the list.');
   if (!lists.division.includes(v.division)) throw new ApiError('validation', 'Choose a division for the suspension.');
-  if (!lists.charge.includes(v.charge)) throw new ApiError('validation', 'Choose a charge from the list.');
+  if (!v.charge || !lists.charge.includes(v.charge)) throw new ApiError('validation', 'Choose a charge from the list.');
   if (!Number.isInteger(v.weeks) || (v.weeks as number) < 1) throw new ApiError('validation', 'Weeks must be a whole number of 1 or more.');
   if (v.hearingDate === null || v.hearingDate === '') throw new ApiError('validation', 'Enter the hearing or decision date.');
   if (!isRealDate(v.hearingDate)) throw invalid();

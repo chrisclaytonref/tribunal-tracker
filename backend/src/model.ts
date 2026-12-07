@@ -78,7 +78,8 @@ function readCases(port: SheetPort, guide: OffenceRule[]): CaseRecord[] {
       const reporter = str(f[FR.reporterName]);
       return {
         row: r.row, caseId: str(c[TC.caseId]), submissionId,
-        received: parseJotformDate(c[TC.received] ?? null),
+        // Spec §6: worked out from Form responses M with the sheet's own rule; C (already corrected) only as a fallback.
+        received: parseJotformDate(f[FR.date] ?? null) ?? cellToIso(c[TC.received] ?? null),
         name: str(f[FR.name]) || str(c[TC.reportedPerson]),
         role: str(f[FR.role]), under18: str(f[FR.age]) === 'Under 18',
         team: str(f[FR.team]), section: str(f[FR.division]), venue: str(f[FR.venue]),

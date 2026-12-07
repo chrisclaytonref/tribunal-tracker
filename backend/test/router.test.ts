@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { handle, type RouterDeps } from '../src/router';
-import { makePort, USER_EMAILS } from './fixtures';
+import { defaultTabs, makePort, USER_EMAILS } from './fixtures';
+import { FakePort } from '../src/fakePort';
 import type { Cell } from '../src/port';
 
 const NOW = 1_800_000_000;
@@ -85,7 +86,7 @@ describe('router reads', () => {
 describe('router saveCase', () => {
   it('runs inside the lock, rejects a malformed payload, and saves a valid one', () => {
     let locked = 0;
-    const port = makePort();
+    const port = new FakePort(defaultTabs(), '2026-12-07', { 'Tribunal Cases!I6': ['Notice Issued', 'Complete'] });
     const d = deps(USER_EMAILS.tribunal, port);
     d.withLock = (fn) => { locked++; return fn(); };
     const bad = handle(JSON.stringify({ token: 'ok', action: 'saveCase', payload: {} }), d);

@@ -7,7 +7,8 @@ export type ErrorCode =
   | 'validation'
   | 'not_found'
   | 'no_slots'
-  | 'confirm_needed';
+  | 'confirm_needed'
+  | 'busy';
 
 export type ApiResponse<T> =
   | { ok: true; data: T }

@@ -26,6 +26,15 @@ export function weekRange(today: string): { mon: string; sun: string } {
   return { mon, sun: addDays(mon, 6) };
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** 'YYYY-MM-DD' -> 'd MMM yyyy' (e.g. '14 Dec 2026'), the format people see. */
+export function formatLongDate(iso: string): string {
+  const m = ISO.exec(iso);
+  if (!m) return iso;
+  return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}`;
+}
+
 export function cellToIso(c: Cell): string | null {
   if (isDateCell(c)) return c.date;
   if (typeof c === 'string' && ISO.test(c)) return c;

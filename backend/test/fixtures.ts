@@ -55,11 +55,13 @@ const blankRows = (n: number): Cell[][] => Array.from({ length: n }, () => []);
 interface FormSpec {
   sub: string; name: string; age: string; team: string; role: string; section: string; venue: string;
   rep: number; w1?: number; w2?: number; nonOff?: string; off?: string; other?: string;
+  /** Column M as Jotform sent it (MM-DD-YYYY); a date cell means Sheets mis-read it day-first. */
+  m: Cell;
 }
 const formRow = (f: FormSpec): Cell[] => place(26, {
   [FR.name]: f.name, [FR.age]: f.age, [FR.team]: f.team, [FR.role]: f.role, [FR.division]: f.section, [FR.venue]: f.venue,
   [FR.reporterName]: REPORTER_NAMES[f.rep], [FR.reporterRole]: 'Referee', [FR.reporterEmail]: REPORTER_EMAILS[f.rep],
-  [FR.date]: { date: '2026-11-03' },
+  [FR.date]: f.m,
   [FR.w1Name]: f.w1 !== undefined ? WITNESS_NAMES[f.w1] : '', [FR.w1Role]: f.w1 !== undefined ? 'Coach' : '',
   [FR.w2Name]: f.w2 !== undefined ? WITNESS_NAMES[f.w2] : '', [FR.w2Role]: f.w2 !== undefined ? 'Scorer' : '',
   [FR.chargesNonOfficial]: f.nonOff ?? '', [FR.chargesOfficial]: f.off ?? '', [FR.chargesOther]: f.other ?? '',
@@ -67,22 +69,23 @@ const formRow = (f: FormSpec): Cell[] => place(26, {
 });
 
 const FORMS: FormSpec[] = [
-  { sub: 'SUB-1', name: PLAYER_NAMES[0], age: 'Under 18', team: 'Northside Hawks U16', role: 'Player', section: '1', venue: 'Fixture Stadium', rep: 0, w1: 0, w2: 1, off: 'Offensive Language (20)\nObscene Gesture (20)', other: 'Unsportsmanlike Behaviour (6)' },
-  { sub: 'SUB-2', name: PLAYER_NAMES[1], age: '18 or over', team: 'Eastside Owls', role: 'Player', section: 'Section 2', venue: 'Fixture Stadium', rep: 1, nonOff: 'Spitting (20)' },
-  { sub: 'SUB-3', name: PLAYER_NAMES[2], age: '18 or over', team: 'Westside Wolves', role: 'Coach', section: '1', venue: 'Court Two', rep: 1, w1: 0, off: 'Threatening or Putting in Fear (104)' },
-  { sub: 'SUB-4', name: PLAYER_NAMES[3], age: '18 or over', team: 'Southside Sharks', role: 'Player', section: '3', venue: 'Court Two', rep: 2, nonOff: 'Fighting (52)' },
-  { sub: 'SUB-5', name: PLAYER_NAMES[4], age: '18 or over', team: 'Central Bears', role: 'Spectator', section: '1', venue: 'Fixture Stadium', rep: 2, other: 'Endanger with blood (LIFE)' },
-  { sub: 'SUB-6', name: PLAYER_NAMES[5], age: '18 or over', team: 'Harbour Eagles', role: 'Player', section: '2', venue: 'Court Three', rep: 0, nonOff: 'Cheating (LIFE)' },
+  { sub: 'SUB-1', m: '11-03-2026', name: PLAYER_NAMES[0], age: 'Under 18', team: 'Northside Hawks U16', role: 'Player', section: '1', venue: 'Fixture Stadium', rep: 0, w1: 0, w2: 1, off: 'Offensive Language (20)\nObscene Gesture (20)', other: 'Unsportsmanlike Behaviour (6)' },
+  { sub: 'SUB-2', m: { date: '2026-03-12' }, name: PLAYER_NAMES[1], age: '18 or over', team: 'Eastside Owls', role: 'Player', section: 'Section 2', venue: 'Fixture Stadium', rep: 1, nonOff: 'Spitting (20)' },
+  { sub: 'SUB-3', m: '11-10-2026', name: PLAYER_NAMES[2], age: '18 or over', team: 'Westside Wolves', role: 'Coach', section: '1', venue: 'Court Two', rep: 1, w1: 0, off: 'Threatening or Putting in Fear (104)' },
+  { sub: 'SUB-4', m: '11-12-2026', name: PLAYER_NAMES[3], age: '18 or over', team: 'Southside Sharks', role: 'Player', section: '3', venue: 'Court Two', rep: 2, nonOff: 'Fighting (52)' },
+  { sub: 'SUB-5', m: '11-15-2026', name: PLAYER_NAMES[4], age: '18 or over', team: 'Central Bears', role: 'Spectator', section: '1', venue: 'Fixture Stadium', rep: 2, other: 'Endanger with blood (LIFE)' },
+  { sub: 'SUB-6', m: '11-20-2026', name: PLAYER_NAMES[5], age: '18 or over', team: 'Harbour Eagles', role: 'Player', section: '2', venue: 'Court Three', rep: 0, nonOff: 'Cheating (LIFE)' },
 ];
 
+/** received = Tribunal Cases C, the sheet formula's already-corrected date. */
 interface CaseSpec { id: string; i: number; received: Cell; status: string; hearing: Cell; outcome: string; ban: Cell; notes: string }
 const CASES: CaseSpec[] = [
-  { id: 'TC-001', i: 0, received: '11-03-2026', status: '', hearing: null, outcome: '', ban: false, notes: '' },
-  { id: 'TC-002', i: 1, received: { date: '2026-03-12' }, status: 'Notice Issued', hearing: null, outcome: '', ban: false, notes: NOTES_TEXT },
-  { id: 'TC-003', i: 2, received: '11-10-2026', status: 'Hearing Date Set', hearing: { date: '2026-12-10' }, outcome: '', ban: false, notes: '' },
-  { id: 'TC-004', i: 3, received: '11-12-2026', status: 'Delayed (Date TBC)', hearing: null, outcome: 'Charges Dismissed', ban: false, notes: '' },
-  { id: 'TC-005', i: 4, received: '11-15-2026', status: 'Escalated (BV)', hearing: null, outcome: '', ban: true, notes: '' },
-  { id: 'TC-006', i: 5, received: '11-20-2026', status: 'Complete', hearing: { date: '2026-11-26' }, outcome: 'Life Ban', ban: false, notes: '' },
+  { id: 'TC-001', i: 0, received: { date: '2026-11-03' }, status: '', hearing: null, outcome: '', ban: false, notes: '' },
+  { id: 'TC-002', i: 1, received: { date: '2026-12-03' }, status: 'Notice Issued', hearing: null, outcome: '', ban: false, notes: NOTES_TEXT },
+  { id: 'TC-003', i: 2, received: { date: '2026-11-10' }, status: 'Hearing Date Set', hearing: { date: '2026-12-10' }, outcome: '', ban: false, notes: '' },
+  { id: 'TC-004', i: 3, received: { date: '2026-11-12' }, status: 'Delayed (Date TBC)', hearing: null, outcome: 'Charges Dismissed', ban: false, notes: '' },
+  { id: 'TC-005', i: 4, received: { date: '2026-11-15' }, status: 'Escalated (BV)', hearing: null, outcome: '', ban: true, notes: '' },
+  { id: 'TC-006', i: 5, received: { date: '2026-11-20' }, status: 'Complete', hearing: { date: '2026-11-26' }, outcome: 'Life Ban', ban: false, notes: '' },
 ];
 
 const tcRow = (c: CaseSpec): Cell[] => place(14, {

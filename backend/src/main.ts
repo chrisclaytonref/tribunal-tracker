@@ -1,5 +1,6 @@
 import { AppsScriptPort } from './appsScriptPort';
 import { handle, type RouterDeps } from './router';
+import { runLocked } from './lock';
 
 function realDeps(): RouterDeps {
   return {
@@ -14,15 +15,7 @@ function realDeps(): RouterDeps {
       return JSON.parse(res.getContentText()) as Record<string, string>;
     },
     nowSec: Math.floor(Date.now() / 1000),
-    withLock: <T>(fn: () => T): T => {
-      const lock = LockService.getScriptLock();
-      lock.waitLock(10000);
-      try {
-        return fn();
-      } finally {
-        lock.releaseLock();
-      }
-    },
+    withLock: <T>(fn: () => T): T => runLocked(LockService.getScriptLock(), fn),
   };
 }
 

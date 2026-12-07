@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readAll } from '../src/model';
+import { FR, TC } from '../src/columns';
 import { asRow, defaultTabs, makePort, GUIDE_RULES, PLAYER_NAMES, REPORTER_NAMES, WITNESS_NAMES, ACCOUNT_TEXT } from './fixtures';
 
 describe('readAll', () => {
@@ -18,9 +19,23 @@ describe('readAll', () => {
     expect(data.cases[1].section).toBe('Section 2');
   });
 
-  it('parses received with the Jotform rule (string and mis-read date cell)', () => {
+  it('works out received from Form responses M with the Jotform rule (string and mis-read date cell)', () => {
     expect(data.cases[0].received).toBe('2026-11-03');
     expect(data.cases[1].received).toBe('2026-12-03');
+    expect(data.cases.map((c) => c.received)).toEqual(['2026-11-03', '2026-12-03', '2026-11-10', '2026-11-12', '2026-11-15', '2026-11-20']);
+  });
+
+  it('prefers M over Tribunal Cases C', () => {
+    const t = defaultTabs();
+    t['Tribunal Cases']![TC.FIRST_ROW - 1][TC.received] = { date: '2026-01-01' };
+    expect(readAll(makePort({ tabs: t })).cases[0].received).toBe('2026-11-03');
+  });
+
+  it('falls back to Tribunal Cases C, without the swap, when M is blank', () => {
+    const t = defaultTabs();
+    t['Form responses']![FR.FIRST_ROW - 1 + 1][FR.date] = null; // SUB-2
+    t['Tribunal Cases']![TC.FIRST_ROW - 1 + 1][TC.received] = { date: '2026-03-12' };
+    expect(readAll(makePort({ tabs: t })).cases[1].received).toBe('2026-03-12');
   });
 
   it('statuses, ban, outcome, hearing', () => {

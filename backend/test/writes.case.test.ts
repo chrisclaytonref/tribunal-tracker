@@ -107,7 +107,8 @@ describe('saveCase', () => {
     expect(row[20]).toBe('TC-004');
     expect(out.suspension?.row).toBe(10);
     const fields = logRows(p).filter((r) => r[3] === 'All Suspensions').map((r) => r[4]);
-    expect(fields.sort()).toEqual(['charge', 'division', 'playerNumber', 'weeks']);
+    expect(fields.sort()).toEqual(['charge', 'division', 'hearingDate', 'playerNumber', 'weeks']);
+    expect(logRows(p)).toContainEqual([p.nowIso(), user.email, 'TC-004', 'All Suspensions', 'hearingDate', '', '2026-12-08']);
     expect(logRows(p).some((r) => r[3] === 'Tribunal Cases' && r[4] === 'outcome')).toBe(true);
   });
 
@@ -174,6 +175,57 @@ describe('saveCase', () => {
       for (const i of [1, 2, 3, 4, 5, 8, 9, 10, 11, 20]) expect(row[i]).toBeNull();
       expect(out.suspension).toBeNull();
       expect(logRows(p).some((r) => r[3] === 'All Suspensions' && r[4] === 'weeks' && r[5] === '2' && r[6] === '')).toBe(true);
+    });
+    it('logs every cleared old value', () => {
+      const p = withSuspensionOutcome();
+      saveCase(p, user, req(p, 'TC-003', { outcome: 'Time Served' }, { confirmRemoveSuspension: true }));
+      const cleared = logRows(p).filter((r) => r[3] === 'All Suspensions').map((r) => [r[4], r[5], r[6]]);
+      expect(cleared).toEqual([
+        ['name', PLAYER_NAMES[2], ''], ['playerNumber', '7', ''], ['role', 'Player', ''], ['team', 'Fixture Team', ''],
+        ['division', 'Boys U16', ''], ['charge', 'Fixture charge', ''], ['weeks', '2', ''], ['hearingDate', '2026-11-25', ''],
+        ['caseId', 'TC-003', ''],
+      ]);
+      expect(logRows(p).every((r) => r[2] === 'TC-003')).toBe(true);
+    });
+  });
+
+  describe('checks status, outcome and charge against the sheet lists', () => {
+    const rejected = (caseId: string, changes: Partial<CaseEditable>, message: string) => {
+      const p = mk();
+      const e = err(() => saveCase(p, user, req(p, caseId, changes)));
+      expect(e.code).toBe('validation');
+      expect(e.message).toBe(message);
+      expect(p.writes).toEqual([]);
+      expect(logRows(p)).toEqual([]);
+    };
+    it('rejects a status that is not in the list', () => rejected('TC-002', { status: 'Closed-ish' }, 'Choose a status from the list.'));
+    it('rejects an outcome that is not in the list, including a different casing', () => {
+      rejected('TC-002', { outcome: 'Lifetime thing' }, 'Choose an outcome from the list.');
+      rejected('TC-002', { outcome: 'charges dismissed' }, 'Choose an outcome from the list.');
+    });
+    it('rejects a new suspension with a blank charge or one not in the list', () => {
+      const s = { outcome: 'Suspension', weeks: 4, hearingDate: '2026-12-08', playerNumber: '12', division: 'Boys U16' };
+      rejected('TC-004', { ...s, charge: '' }, 'Choose a charge from the list.');
+      rejected('TC-004', { ...s, charge: 'Jaywalking' }, 'Choose a charge from the list.');
+    });
+    it('rejects changing a linked suspension to a charge not in the list', () => {
+      const tabs = defaultTabs();
+      tabs['Tribunal Cases']![7][TC.outcome] = 'Suspension'; // TC-003
+      const p = mk({ 'Tribunal Cases': tabs['Tribunal Cases'] });
+      const e = err(() => saveCase(p, user, req(p, 'TC-003', { charge: 'Jaywalking' })));
+      expect(e.code).toBe('validation');
+      expect(e.message).toBe('Choose a charge from the list.');
+      expect(p.writes).toEqual([]);
+    });
+    it('allows clearing the outcome and status to blank', () => {
+      const p = mk();
+      const out = saveCase(p, user, req(p, 'TC-004', { outcome: '', status: '' }));
+      expect(out.record.outcome).toBe('');
+      expect(out.record.status).toBe('');
+    });
+    it('does not re-check unchanged values already in the sheet', () => {
+      const p = mk(); // TC-004 status 'Delayed (Date TBC)' is not in LISTS
+      expect(() => saveCase(p, user, req(p, 'TC-004', { notes: 'just a note' }))).not.toThrow();
     });
   });
 

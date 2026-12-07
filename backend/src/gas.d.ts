@@ -19,7 +19,7 @@ declare namespace GoogleAppsScript {
   }
   interface TextOutput { setMimeType(mime: unknown): TextOutput }
   interface HttpResponse { getResponseCode(): number; getContentText(): string }
-  interface Lock { waitLock(ms: number): void; releaseLock(): void }
+  interface Lock { tryLock(ms: number): boolean; releaseLock(): void }
 }
 declare const SpreadsheetApp: { getActive(): GoogleAppsScript.Spreadsheet };
 declare const Utilities: {
