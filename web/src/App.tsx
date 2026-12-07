@@ -10,6 +10,7 @@ import { Suspensions } from './screens/Suspensions';
 import { CasePage } from './screens/CasePage';
 import { Supervisor } from './screens/Supervisor';
 import { Users } from './screens/Users';
+import logo from './assets/waverley-officials.png';
 
 interface Me { email: string; name: string; role: Role }
 
@@ -122,26 +123,51 @@ export function App() {
   const showNav = user.role !== 'Supervisor';
   const matched = redirect ? null : route;
 
+  const navItems = NAV.filter((n) => !n.adminOnly || user.role === 'Admin');
+  const current = navItems.find((n) => n.href === `#${path}`)?.label
+    ?? (path.startsWith('/case/') ? 'Case' : 'Tribunal');
+
   return (
-    <>
-      <header class="topbar">
-        <strong class="brand">WBA Tribunal</strong>
-        <span class="who">{user.name} · {user.role}</span>
-        <button type="button" class="link" onClick={doSignOut}>Sign out</button>
-      </header>
+    <div class={showNav ? 'app' : 'app solo'}>
       {showNav && (
-        <nav class="tabs">
-          {NAV.filter((n) => !n.adminOnly || user.role === 'Admin').map((n) => (
-            <a href={n.href} class={n.href === `#${path}` ? 'active' : ''}>{n.label}</a>
-          ))}
-        </nav>
+        <aside class="sidebar">
+          <img class="logo" src={logo} alt="Waverley Officials" />
+          <nav aria-label="Tribunal">
+            <div class="side-label">Tribunal</div>
+            <div class="side-nav">
+              {navItems.map((n) => (
+                <a href={n.href} aria-current={n.href === `#${path}` ? 'page' : undefined}>{n.label}</a>
+              ))}
+            </div>
+          </nav>
+          <div class="side-tools">
+            <p class="who"><b>{user.name}</b>{user.role}</p>
+            <button type="button" class="link" onClick={doSignOut}>Sign out</button>
+          </div>
+        </aside>
       )}
-      <main class="content">{matched ? matched.render(path.match(matched.match)!) : null}</main>
+      <div class="workspace">
+        <header class="bar">
+          {showNav ? (
+            <div class="title">
+              <strong>WBA Tribunal · {current}</strong>
+              <p class="summary">Signed in as {user.name} · {user.role}</p>
+            </div>
+          ) : (
+            <>
+              <div class="title"><img class="logo" src={logo} alt="Waverley Officials" /></div>
+              <span class="summary">{user.name} · {user.role}</span>
+              <button type="button" class="link" onClick={doSignOut}>Sign out</button>
+            </>
+          )}
+        </header>
+        <main class="content">{matched ? matched.render(path.match(matched.match)!) : null}</main>
+      </div>
       {expired && (
         <div class="overlay" role="dialog" aria-modal="true" aria-label="Sign in again">
           <SignIn message={EXPIRED} overlay />
         </div>
       )}
-    </>
+    </div>
   );
 }
