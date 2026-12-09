@@ -1,8 +1,8 @@
-import { TC, FR, AS, OG, DIV, USERS } from './columns';
+import { TC, FR, AS, OG, DIV, USERS, ST } from './columns';
 import type { Cell, SheetPort } from './port';
 import { parseJotformDate, cellToIso } from './dates';
 import { parseCharges } from './charges';
-import type { CaseRecord, OffenceRule, Role, SuspensionRecord, UserRecord } from '../../shared/types';
+import type { CaseRecord, Night, OffenceRule, Role, SuspensionRecord, UserRecord } from '../../shared/types';
 
 export interface SheetData {
   cases: CaseRecord[];
@@ -12,6 +12,10 @@ export interface SheetData {
   users: UserRecord[];
   /** Ascending 1-based rows in All Suspensions 6-45 whose writable input columns are all blank. */
   freeSlotRows: number[];
+  /** Senior team (trimmed, lower-cased) to its Sun-Thu playing nights; teams with none are left out. */
+  seniorNights: Record<string, Night[]>;
+  /** True when Tribunal Cases row 5 has the "Penalty Ends" header at column O. */
+  penaltyEndsReady: boolean;
 }
 
 const str = (c: Cell | undefined): string => {
@@ -90,6 +94,7 @@ function readCases(port: SheetPort, guide: OffenceRule[]): CaseRecord[] {
         ban: isTrue(c[TC.ban]), status: str(c[TC.status]),
         hearingDate: cellToIso(c[TC.hearing] ?? null),
         outcome: str(c[TC.outcome]), notes: str(c[TC.notes]),
+        penaltyEnds: cellToIso(c[TC.penaltyEnds] ?? null),
       };
     });
 }
@@ -106,6 +111,24 @@ function readFreeSlotRows(port: SheetPort): number[] {
   return out;
 }
 
+const SENIOR_NIGHTS: Night[] = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu'];
+
+/** Sun-Thu only, 3-letter or full day names, any case, de-duplicated, in Sun to Thu order. */
+export function parseNights(text: string): Night[] {
+  const seen = new Set(text.split(/[^A-Za-z]+/).map((w) => w.slice(0, 3).toLowerCase()).filter((w) => w !== ''));
+  return SENIOR_NIGHTS.filter((n) => seen.has(n.toLowerCase()));
+}
+
+function readSeniorNights(port: SheetPort): Record<string, Night[]> {
+  const out: Record<string, Night[]> = {};
+  for (const r of rowsFrom(port.readValues('Senior Teams'), ST.FIRST_ROW)) {
+    const team = str(r.cells[ST.team]).toLowerCase();
+    const nights = parseNights(str(r.cells[ST.nights]));
+    if (team && nights.length) out[team] = nights;
+  }
+  return out;
+}
+
 export function readAll(port: SheetPort): SheetData {
   const guide = readGuide(port);
   const divisions: Record<string, string> = {};
@@ -113,5 +136,8 @@ export function readAll(port: SheetPort): SheetData {
     const d = str(r.cells[DIV.division]);
     if (d) divisions[d] = str(r.cells[DIV.calendar]);
   }
-  return { cases: readCases(port, guide), suspensions: readSuspensions(port), guide, divisions, users: readUsers(port), freeSlotRows: readFreeSlotRows(port) };
+  return { cases: readCases(port, guide), suspensions: readSuspensions(port), guide, divisions, users: readUsers(port), freeSlotRows: readFreeSlotRows(port),
+    seniorNights: readSeniorNights(port),
+    penaltyEndsReady: str((port.readValues('Tribunal Cases')[TC.HEADER_ROW - 1] ?? [])[TC.penaltyEnds]).toLowerCase() === 'penalty ends',
+  };
 }

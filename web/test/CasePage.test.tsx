@@ -26,7 +26,7 @@ function detail(over: Partial<CaseDetailDTO['record']> = {}, extra: Partial<Case
         { name: 'Minor thing', againstOfficial: false, max: 'n/a' },
       ],
       account: 'Line one of the account.', ban: true, status: 'Hearing Date Set', hearingDate: '2026-12-14',
-      outcome: '', notes: 'Notice emailed.', ...over,
+      outcome: '', notes: 'Notice emailed.', penaltyEnds: null, ...over,
     },
     maxPenalty: { weeks: 104, life: false },
     suggestedCharge: 'Threatening',

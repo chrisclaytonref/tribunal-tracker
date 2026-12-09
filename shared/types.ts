@@ -16,11 +16,14 @@ export type ApiResponse<T> =
 
 export interface Charge { name: string; againstOfficial: boolean; max: string } // max e.g. "104", "LIFE", "n/a", "19*"
 
+export type Night = 'Sat' | 'Sun' | 'Mon' | 'Tue' | 'Wed' | 'Thu';
+
 export interface CaseRecord {
   row: number; caseId: string; submissionId: string; received: string | null;
   name: string; role: string; under18: boolean; team: string; section: string; venue: string;
   reportedBy: string; witnesses: string[]; charges: Charge[]; account: string;
   ban: boolean; status: string; hearingDate: string | null; outcome: string; notes: string;
+  penaltyEnds: string | null;
 }
 
 export interface SuspensionRecord {

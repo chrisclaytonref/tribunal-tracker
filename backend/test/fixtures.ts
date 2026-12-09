@@ -103,7 +103,7 @@ export const asRow = (name: string, weeks: Cell, hearing: Cell, backdate: Cell, 
 export function defaultTabs(): Partial<Record<TabName, Cell[][]>> {
   return {
     'Form responses': [['header'], ...FORMS.map(formRow)],
-    'Tribunal Cases': [...blankRows(TC.FIRST_ROW - 1), ...CASES.map(tcRow)],
+    'Tribunal Cases': [...blankRows(TC.HEADER_ROW - 1), place(15, { [TC.penaltyEnds]: 'Penalty Ends' }), ...CASES.map(tcRow)],
     'All Suspensions': [
       ...blankRows(AS.FIRST_ROW - 1),
       asRow(PLAYER_NAMES[0], 40, { date: '2026-11-26' }, null, 'TC-001'),
@@ -114,6 +114,7 @@ export function defaultTabs(): Partial<Record<TabName, Cell[][]>> {
     ],
     'Offence Guide': [['Offence', 'Group', 'Non-official', 'Official'], ...OFFENCE_ROWS.map((r) => [...r])],
     'Divisions': [['Division', 'Calendar'], ...DIVISION_ROWS.map((r) => [...r])],
+    'Senior Teams': [['Team', 'Nights'], ['Eastside Owls', 'Mon, Wed'], ['Harbour Eagles', 'thursday'], ['Broken Night FC', 'Fri']],
     'Users': [
       ['Email', 'Name', 'Role', 'Active'],
       [USER_EMAILS.admin, 'Ada Admin', 'Admin', true],

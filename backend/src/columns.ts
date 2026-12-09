@@ -5,14 +5,15 @@ export type TabName =
   | 'Offence Guide'
   | 'Divisions'
   | 'Users'
-  | 'Change Log';
+  | 'Change Log'
+  | 'Senior Teams';
 
 // Column indexes are 0-based; rows are 1-based.
 export const TC = {
-  FIRST_ROW: 6, LAST_ROW: 505,
+  FIRST_ROW: 6, LAST_ROW: 505, HEADER_ROW: 5,
   caseId: 0, submissionId: 1, received: 2, reportedPerson: 3, teamDivision: 4,
   charges: 5, reportedBy: 6, ban: 7, status: 8, hearing: 9, outcome: 10,
-  penalty: 11, suspStatus: 12, notes: 13,
+  penalty: 11, suspStatus: 12, notes: 13, penaltyEnds: 14,
 } as const;
 
 export const FR = {
@@ -36,6 +37,8 @@ export const DIV = { FIRST_ROW: 2, division: 0, calendar: 1 } as const;
 
 export const USERS = { FIRST_ROW: 2, email: 0, name: 1, role: 2, active: 3, addedBy: 4, addedOn: 5 } as const;
 
+export const ST = { FIRST_ROW: 2, team: 0, nights: 1 } as const;
+
 export const LOG = {
   FIRST_ROW: 2,
   timestamp: 0, email: 1, caseId: 2, tab: 3, field: 4, oldValue: 5, newValue: 6,
@@ -50,4 +53,5 @@ export const WRITABLE: Record<TabName, number[]> = {
   'Divisions': [],
   'Users': [1, 2, 3, 4, 5, 6],
   'Change Log': [1, 2, 3, 4, 5, 6, 7],
+  'Senior Teams': [],
 };

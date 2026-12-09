@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readAll } from '../src/model';
+import { readAll, parseNights } from '../src/model';
 import { FR, TC } from '../src/columns';
 import { asRow, defaultTabs, makePort, GUIDE_RULES, PLAYER_NAMES, REPORTER_NAMES, WITNESS_NAMES, ACCOUNT_TEXT } from './fixtures';
 
@@ -103,5 +103,43 @@ describe('freeSlotRows', () => {
     const t = defaultTabs();
     t['All Suspensions']![9] = [...Array(9).fill(null), 5]; // only weeks filled
     expect(readAll(makePort({ tabs: t })).freeSlotRows).not.toContain(10);
+  });
+});
+
+describe('Penalty Ends and Senior Teams', () => {
+  it('reads Penalty Ends as an ISO date', () => {
+    const t = defaultTabs();
+    const rowIdx = t['Tribunal Cases']!.findIndex((r) => r[TC.caseId] === 'TC-006');
+    t['Tribunal Cases']![rowIdx][TC.penaltyEnds] = { date: '2027-06-30' };
+    const cases = readAll(makePort({ tabs: t })).cases;
+    expect(cases.find((c) => c.caseId === 'TC-006')!.penaltyEnds).toBe('2027-06-30');
+    for (const c of cases.filter((x) => x.caseId !== 'TC-006')) expect(c.penaltyEnds).toBeNull();
+  });
+
+  it('penaltyEndsReady is true with the header and false without it', () => {
+    expect(readAll(makePort()).penaltyEndsReady).toBe(true);
+    const t = defaultTabs();
+    t['Tribunal Cases']![TC.HEADER_ROW - 1][TC.penaltyEnds] = null;
+    expect(readAll(makePort({ tabs: t })).penaltyEndsReady).toBe(false);
+  });
+
+  it('parseNights', () => {
+    expect(parseNights('Mon, wed')).toEqual(['Mon', 'Wed']);
+    expect(parseNights('thursday')).toEqual(['Thu']);
+    expect(parseNights('Fri')).toEqual([]);
+    expect(parseNights(' Sun ,, TUE ')).toEqual(['Sun', 'Tue']);
+    expect(parseNights('Sat')).toEqual([]);
+  });
+
+  it('seniorNights keys are trimmed and lower-cased', () => {
+    const { seniorNights } = readAll(makePort());
+    expect(seniorNights['eastside owls']).toEqual(['Mon', 'Wed']);
+    expect(seniorNights['harbour eagles']).toEqual(['Thu']);
+    expect('broken night fc' in seniorNights).toBe(false);
+  });
+
+  it('missing Senior Teams tab gives an empty map', () => {
+    // makePort spreads overrides over the defaults, so an explicit undefined stands for an absent tab.
+    expect(readAll(makePort({ tabs: { 'Senior Teams': undefined } })).seniorNights).toEqual({});
   });
 });
