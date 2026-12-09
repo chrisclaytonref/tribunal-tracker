@@ -6,3 +6,4 @@ web/dist
 *.xlsx
 .env
 .env.*
+.worktrees
