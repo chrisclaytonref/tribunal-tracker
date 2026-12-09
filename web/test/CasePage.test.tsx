@@ -100,7 +100,7 @@ describe('CasePage', () => {
     expect(req.changes).toMatchObject({ notes: 'Changed', status: 'Notice Issued', division: '' });
   });
 
-  it('shows a Bond ends date for a bond outcome and sends it', async () => {
+  it('shows a Bond ends date for a bond outcome and sends it (the Bond step appears once the bond is saved)', async () => {
     await open();
     expect(screen.queryByLabelText('Bond ends')).toBeNull();
     fireEvent.change(screen.getByLabelText('Outcome'), { target: { value: 'Good Behaviour Bond' } });
@@ -116,6 +116,34 @@ describe('CasePage', () => {
     const req = callMock.mock.calls[1][1];
     expect(req.changes.penaltyEnds).toBe('2027-06-30');
     expect(req.base.penaltyEnds).toBeNull();
+  });
+
+  it('treats a sheet outcome of " good behaviour bond" as a bond', async () => {
+    await open(detail({ outcome: ' good behaviour bond', penaltyEnds: '2027-06-30' }));
+    const input = screen.getByLabelText('Bond ends') as HTMLInputElement;
+    expect(input.value).toBe('2027-06-30');
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+    expect(Array.from(document.querySelectorAll('.steps div')).pop()?.textContent).toBe('Bond');
+    callMock.mockResolvedValueOnce(detail({ outcome: ' good behaviour bond', penaltyEnds: '2027-07-31' }));
+    fireEvent.input(input, { target: { value: '2027-07-31' } });
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(callMock).toHaveBeenCalledTimes(2));
+    expect(callMock.mock.calls[1][1].changes.penaltyEnds).toBe('2027-07-31');
+  });
+
+  it('keeps the entered bond date when switching away and back', async () => {
+    await open();
+    const outcome = screen.getByLabelText('Outcome');
+    fireEvent.change(outcome, { target: { value: 'Good Behaviour Bond' } });
+    fireEvent.input(screen.getByLabelText('Bond ends'), { target: { value: '2027-06-30' } });
+    fireEvent.change(outcome, { target: { value: 'Warning' } });
+    expect(screen.queryByLabelText('Bond ends')).toBeNull();
+    fireEvent.change(outcome, { target: { value: 'Good Behaviour Bond' } });
+    expect((screen.getByLabelText('Bond ends') as HTMLInputElement).value).toBe('2027-06-30');
+    callMock.mockResolvedValueOnce(detail({ outcome: 'Good Behaviour Bond', penaltyEnds: '2027-06-30' }));
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(callMock).toHaveBeenCalledTimes(2));
+    expect(callMock.mock.calls[1][1].changes.penaltyEnds).toBe('2027-06-30');
   });
 
   it('ends the progress steps with Bond for a bond case', async () => {

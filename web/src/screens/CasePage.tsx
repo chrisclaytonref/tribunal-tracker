@@ -6,11 +6,12 @@ import { useUnsaved } from '../unsaved';
 import { useLoad } from './common';
 
 const STEPS = ['Report received', 'Notice issued', 'Hearing set', 'Outcome', 'Suspension'];
-const BOND = 'Good Behaviour Bond';
+/** Outcomes are matched trimmed and case-insensitively, as the server does. */
+const isBond = (outcome: string): boolean => outcome.trim().toLowerCase() === 'good behaviour bond';
 
 function currentStep(d: CaseDetailDTO): number {
   const r = d.record;
-  if (r.outcome) return r.outcome === 'Suspension' || r.outcome === BOND ? 4 : 3;
+  if (r.outcome) return r.outcome === 'Suspension' || isBond(r.outcome) ? 4 : 3;
   if (r.hearingDate) return 2;
   if (/notice/i.test(r.status)) return 1;
   return 0;
@@ -51,7 +52,7 @@ function changesOf(f: Form, base: CaseEditable): CaseEditable {
   const out: CaseEditable = {
     ban: f.ban, status: f.status, hearingDate: f.hearingDate || null, outcome: f.outcome, notes: f.notes,
     weeks: base.weeks, backdatedTo: base.backdatedTo, charge: base.charge, playerNumber: base.playerNumber,
-    division: base.division ?? '', penaltyEnds: f.outcome === BOND ? f.penaltyEnds || null : null,
+    division: base.division ?? '', penaltyEnds: isBond(f.outcome) ? f.penaltyEnds || null : null,
   };
   if (f.outcome === 'Suspension') {
     out.weeks = f.weeks.trim() === '' ? null : Number(f.weeks);
@@ -73,7 +74,7 @@ function nextStep(f: Form): string | null {
   if (!f.hearingDate && !f.outcome) return 'Next: set a hearing date';
   if (!f.outcome) return 'Next: record the outcome after the hearing';
   if (f.outcome === 'Suspension' && f.weeks.trim() === '') return 'Next: enter the penalty in weeks';
-  if (f.outcome === BOND && !f.penaltyEnds) return 'Next: set when the bond ends';
+  if (isBond(f.outcome) && !f.penaltyEnds) return 'Next: set when the bond ends';
   return 'Next: mark the case Complete';
 }
 
@@ -213,7 +214,7 @@ function Editor({ d, onSaved, onReload }: { d: CaseDetailDTO; onSaved: (fresh: C
             {d.suspension && <SuspensionStatus s={d.suspension} />}
           </>
         )}
-        {form.outcome === BOND && (
+        {isBond(form.outcome) && (
           <Field id="f-bond-ends" label="Bond ends" hint="The bond is active from the hearing date until this date.">
             <input id="f-bond-ends" type="date" value={form.penaltyEnds} onInput={(e) => set('penaltyEnds', e.currentTarget.value)} />
           </Field>
@@ -246,7 +247,7 @@ function Editor({ d, onSaved, onReload }: { d: CaseDetailDTO; onSaved: (fresh: C
 function Progress({ d }: { d: CaseDetailDTO }) {
   const now = currentStep(d);
   const steps = d.record.outcome === 'Suspension' ? STEPS
-    : d.record.outcome === BOND ? [...STEPS.slice(0, 4), 'Bond'] : STEPS.slice(0, 4);
+    : isBond(d.record.outcome) ? [...STEPS.slice(0, 4), 'Bond'] : STEPS.slice(0, 4);
   return (
     <div class="steps">
       {steps.map((label, i) => <div class={i < now ? 'done' : i === now ? 'now' : ''}>{label}</div>)}
