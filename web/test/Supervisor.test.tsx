@@ -12,7 +12,7 @@ import { Supervisor } from '../src/screens/Supervisor';
 
 function r(over: Partial<RestrictionDTO>): RestrictionDTO {
   return {
-    name: 'Sam Example', role: 'Player', team: 'Rockets', division: 'Senior Men', group: 'Senior (Sun-Thu)',
+    name: 'Sam Example', role: 'Player', team: 'Rockets', division: 'Senior Men', nights: ['Mon', 'Wed'], nightKnown: true,
     kind: 'suspension', reason: 'Offensive language', served: 1, weeks: 3, returnDate: '2026-12-22', endsThisWeek: false, starts: null, ...over,
   };
 }
@@ -20,8 +20,8 @@ function load(d: Partial<SupervisorDTO> = {}) {
   const data: SupervisorDTO = {
     restrictions: [
       r({}),
-      r({ name: 'Jo Junior', team: 'Comets', group: 'Junior Sunday', served: 2, weeks: 2, returnDate: '2026-12-15', endsThisWeek: true }),
-      r({ name: 'Pat Venue', team: 'Hawks', group: null, kind: 'venue_ban', reason: 'Banned from all venues', served: null, weeks: null, returnDate: null }),
+      r({ name: 'Jo Junior', team: 'Comets', nights: ['Sun'], served: 2, weeks: 2, returnDate: '2026-12-15', endsThisWeek: true }),
+      r({ name: 'Pat Venue', team: 'Hawks', nights: ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu'], kind: 'venue_ban', reason: 'Banned from all venues', served: null, weeks: null, returnDate: null }),
     ],
     recentOutcomes: [{ name: 'Kim Sample', charge: 'Dissent', outcome: 'Suspended', weeks: 2, state: 'In progress' }],
     ...d,
@@ -30,7 +30,7 @@ function load(d: Partial<SupervisorDTO> = {}) {
 }
 
 describe('Supervisor', () => {
-  beforeEach(() => { cleanup(); callMock.mockReset(); });
+  beforeEach(() => { localStorage.clear(); cleanup(); callMock.mockReset(); });
 
   it('shows Not found in tribunal records for a search with no match, never "no restrictions"', async () => {
     load();
@@ -48,12 +48,12 @@ describe('Supervisor', () => {
     expect(document.body.textContent!.toLowerCase()).not.toContain('no restrictions');
   });
 
-  it('keeps a group-null venue ban visible under the Junior Sat chip', async () => {
+  it('keeps an every-night venue ban visible under the Sat chip', async () => {
     load();
     render(<Supervisor />);
     await screen.findByText('Sam Example');
-    fireEvent.click(screen.getByRole('button', { name: 'Junior Sat' }));
-    expect(screen.getByRole('button', { name: 'Junior Sat' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Sat' }));
+    expect(screen.getByRole('button', { name: 'Sat' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByText('Pat Venue')).toBeTruthy();
     expect(screen.queryByText('Sam Example')).toBeNull();
     expect(screen.getByText("Can't take part · 1")).toBeTruthy();
@@ -78,18 +78,18 @@ describe('Supervisor', () => {
     expect(screen.getByText(/Dissent/)).toBeTruthy();
   });
 
-  it('searches every group while the search box has text, even with a chip on', async () => {
+  it('searches every night while the search box has text, even with a chip on', async () => {
     load();
     render(<Supervisor />);
     await screen.findByText('Sam Example');
-    fireEvent.click(screen.getByRole('button', { name: 'Junior Sat' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sat' }));
     expect(screen.queryByText('Sam Example')).toBeNull();
     fireEvent.input(screen.getByLabelText('Search name or team'), { target: { value: 'sam ex' } });
-    expect(screen.getByText('Sam Example')).toBeTruthy(); // Senior group
+    expect(screen.getByText('Sam Example')).toBeTruthy(); // Mon/Wed senior
     expect(screen.queryByText('Not found in tribunal records')).toBeNull();
-    expect(screen.getByText('Searching all groups')).toBeTruthy();
+    expect(screen.getByText('Searching all nights')).toBeTruthy();
     fireEvent.input(screen.getByLabelText('Search name or team'), { target: { value: '' } });
-    expect(screen.queryByText('Searching all groups')).toBeNull();
+    expect(screen.queryByText('Searching all nights')).toBeNull();
     expect(screen.queryByText('Sam Example')).toBeNull();
   });
 
@@ -144,5 +144,47 @@ describe('Supervisor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Print' }));
     expect(print).toHaveBeenCalled();
     print.mockRestore();
+  });
+
+  it('has a chip per night plus All', async () => {
+    load();
+    render(<Supervisor />);
+    await screen.findByText('Sam Example');
+    const names = screen.getAllByRole('button').map((b) => b.textContent).filter((t) => ['Sat','Sun','Mon','Tue','Wed','Thu','All'].includes(t!));
+    expect(names).toEqual(['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'All']);
+  });
+
+  it('Mon hides a Saturday junior and keeps a Mon senior', async () => {
+    load({ restrictions: [r({}), r({ name: 'Sal Saturday', team: 'Comets', nights: ['Sat'] })] });
+    render(<Supervisor />);
+    await screen.findByText('Sam Example');
+    fireEvent.click(screen.getByRole('button', { name: 'Mon' }));
+    expect(screen.getByText('Sam Example')).toBeTruthy();
+    expect(screen.queryByText('Sal Saturday')).toBeNull();
+  });
+
+  it('remembers the night across remounts and ignores an invalid stored value', async () => {
+    load();
+    const first = render(<Supervisor />);
+    await screen.findByText('Sam Example');
+    fireEvent.click(screen.getByRole('button', { name: 'Sun' }));
+    expect(localStorage.getItem('tribunal-night')).toBe('Sun');
+    first.unmount();
+    render(<Supervisor />);
+    await screen.findByText('Jo Junior');
+    expect(screen.getByRole('button', { name: 'Sun' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByText('Sam Example')).toBeNull();
+    cleanup();
+    localStorage.setItem('tribunal-night', 'Fri');
+    render(<Supervisor />);
+    await screen.findByText('Sam Example');
+    expect(screen.getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('shows Night not recorded when the night is a guess', async () => {
+    load({ restrictions: [r({ name: 'Gus Guess', nights: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu'], nightKnown: false }), r({ name: 'Ken Known' })] });
+    render(<Supervisor />);
+    await screen.findByText('Gus Guess');
+    expect(screen.getAllByText('Night not recorded')).toHaveLength(1);
   });
 });

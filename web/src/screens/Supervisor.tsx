@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'preact/hooks';
-import type { CompetitionGroup, RestrictionDTO, SupervisorDTO } from '../../../shared/types';
+import type { Night, RestrictionDTO, SupervisorDTO } from '../../../shared/types';
 import { filterRestrictions } from '../../../shared/supervisorFilter';
 import { clockTime, formatDate, plural, stateLabel } from '../format';
 import { useLoad } from './common';
 
-const CHIPS: { label: string; group: CompetitionGroup | 'All' }[] = [
-  { label: 'Senior', group: 'Senior (Sun-Thu)' },
-  { label: 'Junior Sat', group: 'Junior Saturday' },
-  { label: 'Junior Sun', group: 'Junior Sunday' },
-  { label: 'Junior Tue', group: 'Junior Tuesday' },
-  { label: 'All', group: 'All' },
-];
+const NIGHTS: Night[] = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu'];
+const CHIPS: (Night | 'All')[] = [...NIGHTS, 'All'];
+const STORE_KEY = 'tribunal-night';
+
+function storedNight(): Night | 'All' {
+  try {
+    const v = localStorage.getItem(STORE_KEY);
+    return NIGHTS.find((n) => n === v) ?? 'All';
+  } catch { return 'All'; }
+}
 
 function reasonLine(r: RestrictionDTO): string {
   if (r.kind !== 'suspension') return r.reason;
@@ -35,14 +38,18 @@ function byTeam(list: RestrictionDTO[]): { team: string; people: RestrictionDTO[
 export function Supervisor() {
   const { data, error, reload } = useLoad<SupervisorDTO>('supervisor');
   const [query, setQuery] = useState('');
-  const [group, setGroup] = useState<CompetitionGroup | 'All'>('All');
+  const [night, setNightState] = useState<Night | 'All'>(storedNight);
+  const setNight = (n: Night | 'All') => {
+    setNightState(n);
+    try { localStorage.setItem(STORE_KEY, n); } catch { /* remembering is optional */ }
+  };
   const [checkedAt, setCheckedAt] = useState('');
   useEffect(() => { if (data) setCheckedAt(clockTime()); }, [data]);
   if (error) return <p class="error">{error}</p>;
   if (!data) return <p class="loading">Loading…</p>;
   const searching = query.trim() !== '';
-  // While searching, the chips don't apply: a match in another group must never read as "not found".
-  const shown = filterRestrictions(data.restrictions, query, searching ? 'All' : group);
+  // While searching, the chips don't apply: a match on another night must never read as "not found".
+  const shown = filterRestrictions(data.restrictions, query, searching ? 'All' : night);
   return (
     <div class="sup">
       <div class="sup-head">
@@ -60,12 +67,12 @@ export function Supervisor() {
       />
       <div class="chips no-print">
         {CHIPS.map((c) => (
-          <button type="button" class={`chip${group === c.group ? ' on' : ''}`} aria-pressed={group === c.group} onClick={() => setGroup(c.group)}>
-            {c.label}
+          <button type="button" class={`chip${night === c ? ' on' : ''}`} aria-pressed={night === c} onClick={() => setNight(c)}>
+            {c}
           </button>
         ))}
       </div>
-      {searching && group !== 'All' && <p class="muted">Searching all groups</p>}
+      {searching && night !== 'All' && <p class="muted">Searching all nights</p>}
       <h2>Can't take part · {shown.length}</h2>
       {shown.length === 0 && (
         <p class="muted">{searching ? 'Not found in tribunal records' : 'Nobody is listed right now'}</p>
@@ -78,6 +85,7 @@ export function Supervisor() {
               <b>{r.name}</b>
               <i>{[r.role, r.division].filter(Boolean).join(' · ')}</i>
               <span>{reasonLine(r)}</span>
+              {!r.nightKnown && <i>Night not recorded</i>}
               {r.kind === 'suspension' && r.reason && <i>{r.reason}</i>}
             </div>
           ))}

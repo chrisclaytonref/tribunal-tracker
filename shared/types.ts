@@ -100,7 +100,8 @@ export type CompetitionGroup = 'Senior (Sun-Thu)' | 'Junior Saturday' | 'Junior 
 
 export interface RestrictionDTO {
   name: string; role: string; team: string; division: string;
-  group: CompetitionGroup | null; // null = show under every chip
+  nights: Night[]; // the nights this person can't take part; every night for venue and life bans
+  nightKnown: boolean; // false when a senior team's night isn't recorded and Sun-Thu is a guess
   kind: 'suspension' | 'venue_ban' | 'life_ban'; reason: string;
   served: number | null; weeks: number | null; returnDate: string | null; endsThisWeek: boolean;
   starts: string | null; // a suspension's start date while it is still ahead; null otherwise

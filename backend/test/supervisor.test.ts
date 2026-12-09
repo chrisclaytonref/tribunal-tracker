@@ -7,6 +7,7 @@ import {
   makePort, asRow, ACCOUNT_TEXT, REPORTER_NAMES, REPORTER_EMAILS, WITNESS_NAMES, NOTES_TEXT, PLAYER_NAMES,
 } from './fixtures';
 
+const ALL_NIGHTS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu'];
 const TODAY = '2026-12-07'; // Monday; week is 2026-12-07 .. 2026-12-13
 const SUSPENDED = ['Sierra Servingham', 'Tango Endsoon', 'Uniform Notyet', 'Victor Weeksblank', 'Whiskey Alreadyserved'];
 
@@ -49,7 +50,7 @@ describe('buildSupervisorView', () => {
 
   it('only emits the DTO keys', () => {
     const { view } = build();
-    const rKeys = ['name', 'role', 'team', 'division', 'group', 'kind', 'reason', 'served', 'weeks', 'returnDate', 'endsThisWeek', 'starts'].sort();
+    const rKeys = ['name', 'role', 'team', 'division', 'nights', 'nightKnown', 'kind', 'reason', 'served', 'weeks', 'returnDate', 'endsThisWeek', 'starts'].sort();
     const oKeys = ['name', 'charge', 'outcome', 'weeks', 'state'].sort();
     expect(view.restrictions.length).toBeGreaterThan(0);
     expect(view.recentOutcomes.length).toBeGreaterThan(0);
@@ -71,15 +72,17 @@ describe('buildSupervisorView', () => {
     expect(names).not.toContain(SUSPENDED[4]); // served
   });
 
-  it('shows the venue ban and life ban under every group', () => {
+  it('shows the venue ban and life ban on every night', () => {
     const { view } = build();
     const vb = view.restrictions.find((r) => r.kind === 'venue_ban')!;
-    expect(vb.group).toBeNull();
+    expect(vb.nights).toEqual(ALL_NIGHTS);
+    expect(vb.nightKnown).toBe(true);
     expect(vb.reason).toBe("Can't attend any venue until the hearing");
     expect(vb.team).toBe('Central Bears');
     expect(vb.division).toBe('Section 1');
     const lb = view.restrictions.find((r) => r.kind === 'life_ban')!;
-    expect(lb.group).toBeNull();
+    expect(lb.nights).toEqual(ALL_NIGHTS);
+    expect(lb.nightKnown).toBe(true);
     expect(lb.reason).toBe("Life ban: can't take part");
   });
 
@@ -130,16 +133,53 @@ describe('buildSupervisorView', () => {
     expect(by(PLAYER_NAMES[4]).starts).toBeNull();
   });
 
-  it('flags suspensions ending this week and maps the group', () => {
+  it('flags suspensions ending this week and maps the night', () => {
     const { view } = build();
     const ends = view.restrictions.find((r) => r.name === SUSPENDED[1])!;
     expect(ends.endsThisWeek).toBe(true);
-    expect(ends.group).toBe('Junior Saturday');
+    expect(ends.nights).toEqual(['Sat']);
     expect(ends.weeks).toBe(1);
     expect(ends.returnDate).toBe('2026-12-09');
     const later = view.restrictions.find((r) => r.name === SUSPENDED[0])!;
     expect(later.endsThisWeek).toBe(false);
     expect(later.served).toBe(2);
+  });
+
+  it('maps junior divisions to their night and senior teams to their listed nights', () => {
+    const data = readAll(makePort({ tabs: tabs() }));
+    const by = (n: string) => data.suspensions.find((x) => x.name === n)!;
+    by(SUSPENDED[0]).division = 'Boys U18';
+    by(SUSPENDED[1]).division = 'Girls U18';
+    by(SUSPENDED[2]).division = 'Senior';
+    by(SUSPENDED[2]).team = ' eastside OWLS ';
+    const v = buildSupervisorView(data, TODAY).restrictions;
+    const get = (n: string) => v.find((r) => r.name === n)!;
+    expect(get(SUSPENDED[0])).toMatchObject({ nights: ['Sun'], nightKnown: true });
+    expect(get(SUSPENDED[1])).toMatchObject({ nights: ['Tue'], nightKnown: true });
+    expect(get(SUSPENDED[2])).toMatchObject({ nights: ['Mon', 'Wed'], nightKnown: true });
+  });
+
+  it('a senior team with no recorded night gets Sun-Thu and nightKnown false; unknown division gets all six', () => {
+    const data = readAll(makePort({ tabs: tabs() }));
+    const by = (n: string) => data.suspensions.find((x) => x.name === n)!;
+    by(SUSPENDED[0]).division = 'Senior';
+    by(SUSPENDED[0]).team = 'Broken Night FC';
+    by(SUSPENDED[1]).division = 'Mystery Division';
+    const v = buildSupervisorView(data, TODAY).restrictions;
+    expect(v.find((r) => r.name === SUSPENDED[0])).toMatchObject({ nights: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu'], nightKnown: false });
+    expect(v.find((r) => r.name === SUSPENDED[1])).toMatchObject({ nights: ALL_NIGHTS, nightKnown: true });
+  });
+
+  it('never lists a suspension whose linked case is Charges Dismissed (any case or spacing)', () => {
+    for (const outcome of ['Charges Dismissed', '  charges dismissed ']) {
+      const data = readAll(makePort({ tabs: tabs() }));
+      const s = data.suspensions.find((x) => x.name === SUSPENDED[0])!;
+      s.caseId = 'TC-001';
+      data.cases.find((c) => c.caseId === 'TC-001')!.outcome = outcome;
+      const names = buildSupervisorView(data, TODAY).restrictions.map((r) => r.name);
+      expect(names).not.toContain(SUSPENDED[0]);
+      expect(names).toContain(SUSPENDED[1]);
+    }
   });
 
   it('recent outcomes: complete cases with a real outcome, never dismissed', () => {
@@ -151,17 +191,24 @@ describe('buildSupervisorView', () => {
 
 describe('filterRestrictions', () => {
   const mk = (o: Partial<RestrictionDTO>): RestrictionDTO => ({
-    name: 'X', role: 'Player', team: 'T', division: 'D', group: null, kind: 'suspension', reason: '',
+    name: 'X', role: 'Player', team: 'T', division: 'D', nights: ['Sat'], nightKnown: true, kind: 'suspension', reason: '',
     served: null, weeks: null, returnDate: null, endsThisWeek: false, starts: null, ...o,
   });
   const list = [
-    mk({ name: 'Dan Cosgrove', team: 'Hawks', group: 'Senior (Sun-Thu)' }),
-    mk({ name: 'Dan Cosmo', team: 'Owls', group: 'Junior Sunday' }),
-    mk({ name: 'Dan Cosby', team: 'Wolves', group: null, kind: 'venue_ban' }),
-    mk({ name: 'Eve Other', team: 'Hawks Juniors', group: 'Junior Saturday' }),
+    mk({ name: 'Dan Cosgrove', team: 'Hawks', nights: ['Mon', 'Wed'] }),
+    mk({ name: 'Dan Cosmo', team: 'Owls', nights: ['Sun'] }),
+    mk({ name: 'Dan Cosby', team: 'Wolves', nights: ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu'], kind: 'venue_ban' }),
+    mk({ name: 'Eve Other', team: 'Hawks Juniors', nights: ['Sat'] }),
   ];
-  it('keeps group-null entries under a specific group', () => {
-    expect(filterRestrictions(list, 'dan cos', 'Senior (Sun-Thu)').map((r) => r.name)).toEqual(['Dan Cosgrove', 'Dan Cosby']);
+  it('keeps people whose nights include the chosen night', () => {
+    expect(filterRestrictions(list, '', 'Mon').map((r) => r.name)).toEqual(['Dan Cosgrove', 'Dan Cosby']);
+    expect(filterRestrictions(list, '', 'Thu').map((r) => r.name)).toEqual(['Dan Cosby']);
+  });
+  it('All keeps everyone', () => {
+    expect(filterRestrictions(list, '', 'All')).toHaveLength(4);
+  });
+  it('a query ignores the night', () => {
+    expect(filterRestrictions(list, 'dan cos', 'Thu').map((r) => r.name)).toEqual(['Dan Cosgrove', 'Dan Cosmo', 'Dan Cosby']);
   });
   it('trims, ignores case, matches name or team, empty matches all', () => {
     expect(filterRestrictions(list, '  HAWKS ', 'All').map((r) => r.name)).toEqual(['Dan Cosgrove', 'Eve Other']);
