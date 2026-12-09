@@ -1,4 +1,4 @@
-import { addDays, daysBetween } from './dates';
+import { addDays, daysBetween, formatLongDate } from './dates';
 import type { SuspensionCalc, SuspensionState } from '../../shared/types';
 
 export interface SuspensionInput { weeks: number | null; hearingDate: string | null; backdatedTo: string | null }
@@ -20,10 +20,11 @@ export function computeSuspension(s: SuspensionInput, today: string): Suspension
   const backdateCredit = s.backdatedTo
     ? Math.min(weeks, Math.max(0, Math.floor(daysBetween(s.backdatedTo, s.hearingDate) / 7)))
     : null;
-  const state: SuspensionState = served >= weeks ? 'served' : served > 0 ? 'in_progress' : 'not_yet';
+  // Not started while the start date is ahead; serving from the start date until every week is done.
+  const state: SuspensionState = served >= weeks ? 'served' : today < start ? 'not_yet' : 'in_progress';
   const label =
     state === 'served' ? 'Served'
-    : state === 'in_progress' ? `In progress (${served} of ${weeks} weeks)`
-    : `Not yet served (${remaining} weeks to go)`;
+    : state === 'in_progress' ? `Serving: week ${served + 1} of ${weeks}`
+    : `Starts ${formatLongDate(start)}`;
   return { state, start, lastDay, returnDate: addDays(lastDay, 1), served, remaining, backdateCredit, label };
 }

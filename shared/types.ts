@@ -37,6 +37,7 @@ export type BoardColumn = 'New report' | 'Notice issued' | 'Info requested' | 'H
 
 export interface CardDTO {
   caseId: string; name: string; role: string; teamDivision: string; hearingDate: string | null; tags: string[];
+  received: string | null;
 }
 
 export interface BoardDTO {
@@ -63,6 +64,13 @@ export interface SuspensionCalc {
 
 export interface SuspensionDTO extends SuspensionRecord { calc: SuspensionCalc }
 
+/** A case that has no suspension yet, offered when adding one so its details fill in. */
+export interface LinkableCaseDTO {
+  caseId: string; name: string; role: string; team: string; section: string; charge: string;
+  hearingDate: string | null; maxPenalty: { weeks: number | null; life: boolean };
+}
+export interface SuspensionsDTO { rows: SuspensionDTO[]; freeSlots: number; lists: EditorLists; cases: LinkableCaseDTO[] }
+
 export interface LogEntryDTO { timestamp: string; email: string; tab: string; field: string; oldValue: string; newValue: string }
 
 export interface EditorLists { status: string[]; outcome: string[]; role: string[]; division: string[]; charge: string[] }
@@ -83,6 +91,7 @@ export interface RestrictionDTO {
   group: CompetitionGroup | null; // null = show under every chip
   kind: 'suspension' | 'venue_ban' | 'life_ban'; reason: string;
   served: number | null; weeks: number | null; returnDate: string | null; endsThisWeek: boolean;
+  starts: string | null; // a suspension's start date while it is still ahead; null otherwise
 }
 export interface OutcomeDTO { name: string; charge: string; outcome: string; weeks: number | null; state: string }
 export interface SupervisorDTO { restrictions: RestrictionDTO[]; recentOutcomes: OutcomeDTO[] }

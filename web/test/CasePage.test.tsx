@@ -292,7 +292,7 @@ describe('CasePage', () => {
       suspension: susp({ state: 'in_progress', start: '2026-11-26', lastDay: '2027-01-20', returnDate: '2027-01-21', served: 2, remaining: 6, backdateCredit: 2, label: '' }, '2026-11-26'),
     }));
     const box = document.querySelector('.susp-status')!;
-    expect(box.textContent).toContain('In progress · served 2 of 8 weeks');
+    expect(box.textContent).toContain('Serving week 3 of 8');
     expect(box.textContent).toContain('Back 21 Jan 2027');
     expect(box.textContent).toContain('Backdate credit: 2 weeks');
     cleanup();
@@ -300,8 +300,43 @@ describe('CasePage', () => {
       suspension: susp({ state: 'not_yet', start: '2026-12-14', lastDay: '2027-02-07', returnDate: '2027-02-08', served: 0, remaining: 8, backdateCredit: null, label: '' }, null),
     }));
     const box2 = document.querySelector('.susp-status')!;
-    expect(box2.textContent).toContain('Not started');
+    expect(box2.textContent).toContain('Starts 14 Dec 2026');
     expect(box2.textContent).toContain('Back 8 Feb 2027');
     expect(box2.textContent).not.toContain('Backdate credit');
+  });
+
+  it('says what to do next', async () => {
+    await open(detail({ hearingDate: null, status: 'Notice Issued' }));
+    expect(screen.getByText('Next: set a hearing date')).toBeTruthy();
+    cleanup();
+    await open(detail());
+    expect(screen.getByText('Next: record the outcome after the hearing')).toBeTruthy();
+    cleanup();
+    await open(detail({ outcome: 'Charges Dismissed' }));
+    expect(screen.getByText('Next: mark the case Complete')).toBeTruthy();
+    cleanup();
+    await open(detail({ outcome: 'Charges Dismissed', status: 'Complete' }));
+    expect(screen.queryByText(/^Next:/)).toBeNull();
+  });
+
+  it('offers to set the status to Hearing Date Set when a hearing date is entered', async () => {
+    await open(detail({ hearingDate: null, status: 'Notice Issued' }));
+    expect(screen.queryByRole('button', { name: 'Set status to Hearing Date Set' })).toBeNull();
+    fireEvent.input(screen.getByLabelText('Hearing date'), { target: { value: '2026-12-20' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Set status to Hearing Date Set' }));
+    expect((screen.getByLabelText('Status') as HTMLSelectElement).value).toBe('Hearing Date Set');
+    expect(screen.queryByRole('button', { name: 'Set status to Hearing Date Set' })).toBeNull();
+  });
+
+  it('marks the page as having unsaved changes while a field is edited', async () => {
+    const { hasUnsaved } = await import('../src/unsaved');
+    await open();
+    expect(hasUnsaved()).toBe(false);
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+    fireEvent.input(screen.getByLabelText('Notes'), { target: { value: 'Something new' } });
+    expect(hasUnsaved()).toBe(true);
+    expect(screen.getByText('Unsaved changes')).toBeTruthy();
+    fireEvent.input(screen.getByLabelText('Notes'), { target: { value: 'Notice emailed.' } });
+    expect(hasUnsaved()).toBe(false);
   });
 });

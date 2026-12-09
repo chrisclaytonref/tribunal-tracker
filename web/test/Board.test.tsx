@@ -17,7 +17,7 @@ function board(freeSlots: number): BoardDTO {
     columns: COLS.map((column) => ({
       column,
       cards: column === 'Hearing set'
-        ? [{ caseId: 'TC-026', name: 'Alex Example', role: 'Player', teamDivision: 'Rockets / Senior', hearingDate: '2026-12-14', tags: ['Venue ban'] }]
+        ? [{ caseId: 'TC-026', name: 'Alex Example', role: 'Player', teamDivision: 'Rockets / Senior', hearingDate: '2026-12-14', tags: ['Venue ban'], received: '2026-11-24' }]
         : [],
     })),
     freeSlots,
@@ -65,5 +65,29 @@ describe('Board', () => {
     callMock.mockRejectedValue(new Error('Could not reach the tribunal server. Try again.'));
     render(<Board />);
     expect(await screen.findByText('Could not reach the tribunal server. Try again.')).toBeTruthy();
+  });
+
+  it('shows how long ago each report came in', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-20T01:00:00Z')); // 20 Dec in Melbourne
+    callMock.mockResolvedValue(board(10));
+    render(<Board />);
+    await screen.findByText(/TC-026/);
+    expect(screen.getByText('26 days old')).toBeTruthy();
+    vi.useRealTimers();
+  });
+
+  it('filters cards by name, case or team', async () => {
+    const b = board(10);
+    b.columns[0].cards.push({ caseId: 'TC-030', name: 'Blair Other', role: 'Coach', teamDivision: 'Hawks · 2', hearingDate: null, tags: [], received: null });
+    callMock.mockResolvedValue(b);
+    render(<Board />);
+    await screen.findByText(/TC-026/);
+    fireEvent.input(screen.getByLabelText('Search cases'), { target: { value: 'hawks' } });
+    expect(screen.queryByText(/TC-026/)).toBeNull();
+    expect(screen.getByText(/TC-030/)).toBeTruthy();
+    expect(screen.getByText('New report · 1')).toBeTruthy();
+    fireEvent.input(screen.getByLabelText('Search cases'), { target: { value: 'zzz' } });
+    expect(screen.getByText('No open cases match "zzz"')).toBeTruthy();
   });
 });

@@ -1,7 +1,7 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { CompetitionGroup, RestrictionDTO, SupervisorDTO } from '../../../shared/types';
 import { filterRestrictions } from '../../../shared/supervisorFilter';
-import { formatDate, stateLabel } from '../format';
+import { clockTime, formatDate, plural, stateLabel } from '../format';
 import { useLoad } from './common';
 
 const CHIPS: { label: string; group: CompetitionGroup | 'All' }[] = [
@@ -13,15 +13,31 @@ const CHIPS: { label: string; group: CompetitionGroup | 'All' }[] = [
 ];
 
 function reasonLine(r: RestrictionDTO): string {
+  if (r.kind !== 'suspension') return r.reason;
+  const weeks = r.weeks ?? 0;
+  if (r.starts) return `Starts ${formatDate(r.starts)} · ${plural(weeks, 'week')} · back ${formatDate(r.returnDate)}`;
   if (r.endsThisWeek) return `Last week · clear from ${formatDate(r.returnDate)}`;
-  if (r.kind === 'suspension') return `Suspended · ${r.served ?? 0} of ${r.weeks ?? 0} weeks · back ${formatDate(r.returnDate)}`;
-  return r.reason;
+  return `Suspended · week ${Math.min(weeks, (r.served ?? 0) + 1)} of ${weeks} · back ${formatDate(r.returnDate)}`;
+}
+
+/** Consecutive cards with the same team (the list arrives sorted by team, then name). */
+function byTeam(list: RestrictionDTO[]): { team: string; people: RestrictionDTO[] }[] {
+  const groups: { team: string; people: RestrictionDTO[] }[] = [];
+  for (const r of list) {
+    const team = r.team || 'No team recorded';
+    const last = groups[groups.length - 1];
+    if (last && last.team === team) last.people.push(r);
+    else groups.push({ team, people: [r] });
+  }
+  return groups;
 }
 
 export function Supervisor() {
-  const { data, error } = useLoad<SupervisorDTO>('supervisor');
+  const { data, error, reload } = useLoad<SupervisorDTO>('supervisor');
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState<CompetitionGroup | 'All'>('All');
+  const [checkedAt, setCheckedAt] = useState('');
+  useEffect(() => { if (data) setCheckedAt(clockTime()); }, [data]);
   if (error) return <p class="error">{error}</p>;
   if (!data) return <p class="loading">Loading…</p>;
   const searching = query.trim() !== '';
@@ -29,12 +45,20 @@ export function Supervisor() {
   const shown = filterRestrictions(data.restrictions, query, searching ? 'All' : group);
   return (
     <div class="sup">
-      <h1>Supervisor view</h1>
+      <div class="sup-head">
+        <h1>Supervisor view</h1>
+        <div class="sup-tools no-print">
+          <button type="button" class="link" onClick={reload}>Refresh</button>
+          <button type="button" class="link" onClick={() => window.print()}>Print</button>
+        </div>
+      </div>
+      {checkedAt && <p class="muted checked">Checked {checkedAt}</p>}
       <input
+        class="no-print"
         type="search" aria-label="Search name or team" placeholder="Search name or team"
         value={query} onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
       />
-      <div class="chips">
+      <div class="chips no-print">
         {CHIPS.map((c) => (
           <button type="button" class={`chip${group === c.group ? ' on' : ''}`} aria-pressed={group === c.group} onClick={() => setGroup(c.group)}>
             {c.label}
@@ -46,22 +70,29 @@ export function Supervisor() {
       {shown.length === 0 && (
         <p class="muted">{searching ? 'Not found in tribunal records' : 'Nobody is listed right now'}</p>
       )}
-      {shown.map((r) => (
-        <div class={`rcard${r.endsThisWeek ? ' ends' : ''}`}>
-          <b>{r.name}</b>
-          <i>{[r.role, r.team, r.division].filter(Boolean).join(' · ')}</i>
-          <span>{reasonLine(r)}</span>
-          {r.kind === 'suspension' && r.reason && <i>{r.reason}</i>}
-        </div>
+      {byTeam(shown).map((g) => (
+        <section class="team-group">
+          <h3>{g.team}</h3>
+          {g.people.map((r) => (
+            <div class={`rcard${r.endsThisWeek ? ' ends' : ''}${r.starts ? ' later' : ''}`}>
+              <b>{r.name}</b>
+              <i>{[r.role, r.division].filter(Boolean).join(' · ')}</i>
+              <span>{reasonLine(r)}</span>
+              {r.kind === 'suspension' && r.reason && <i>{r.reason}</i>}
+            </div>
+          ))}
+        </section>
       ))}
-      <h2>Recent outcomes</h2>
-      {data.recentOutcomes.map((o) => (
-        <div class="rcard">
-          <b>{o.name}</b>
-          <i>{o.charge}</i>
-          <span>{o.outcome}{o.weeks !== null ? ` · ${o.weeks} weeks · ${stateLabel(o.state)}` : ''}</span>
-        </div>
-      ))}
+      <h2 class="no-print">Recent outcomes</h2>
+      <div class="no-print">
+        {data.recentOutcomes.map((o) => (
+          <div class="rcard">
+            <b>{o.name}</b>
+            <i>{o.charge}</i>
+            <span>{o.outcome}{o.weeks !== null ? ` · ${plural(o.weeks, 'week')} · ${stateLabel(o.state)}` : ''}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

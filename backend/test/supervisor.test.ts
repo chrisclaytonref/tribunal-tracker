@@ -14,8 +14,8 @@ const tabs = () => ({
   'All Suspensions': [
     ...Array.from({ length: 5 }, () => [] as never[]),
     asRow(SUSPENDED[0], 10, { date: '2026-11-23' }, null, ''),   // in progress, ends 2027-01-31
-    asRow(SUSPENDED[1], 1, { date: '2026-12-02' }, null, ''),    // not yet (0 full weeks), last day 2026-12-08
-    asRow(SUSPENDED[2], 3, { date: '2026-12-10' }, null, ''),    // not yet
+    asRow(SUSPENDED[1], 1, { date: '2026-12-02' }, null, ''),    // serving week 1, last day 2026-12-08
+    asRow(SUSPENDED[2], 3, { date: '2026-12-10' }, null, ''),    // starts 2026-12-10
     asRow(SUSPENDED[3], null, { date: '2026-12-01' }, null, ''), // weeks blank -> incomplete
     asRow(SUSPENDED[4], 2, { date: '2026-10-01' }, null, ''),    // served
   ],
@@ -49,7 +49,7 @@ describe('buildSupervisorView', () => {
 
   it('only emits the DTO keys', () => {
     const { view } = build();
-    const rKeys = ['name', 'role', 'team', 'division', 'group', 'kind', 'reason', 'served', 'weeks', 'returnDate', 'endsThisWeek'].sort();
+    const rKeys = ['name', 'role', 'team', 'division', 'group', 'kind', 'reason', 'served', 'weeks', 'returnDate', 'endsThisWeek', 'starts'].sort();
     const oKeys = ['name', 'charge', 'outcome', 'weeks', 'state'].sort();
     expect(view.restrictions.length).toBeGreaterThan(0);
     expect(view.recentOutcomes.length).toBeGreaterThan(0);
@@ -57,14 +57,14 @@ describe('buildSupervisorView', () => {
     for (const o of view.recentOutcomes) expect(Object.keys(o).sort()).toEqual(oKeys);
   });
 
-  it('lists active suspensions only, soonest ending first, then venue bans, then life bans', () => {
+  it('lists current and upcoming suspensions and bans, by team then name', () => {
     const { view } = build();
     expect(view.restrictions.map((r) => [r.kind, r.name])).toEqual([
+      ['venue_ban', PLAYER_NAMES[4]], // Central Bears
+      ['suspension', SUSPENDED[0]], // Fixture Team
       ['suspension', SUSPENDED[1]],
       ['suspension', SUSPENDED[2]],
-      ['suspension', SUSPENDED[0]],
-      ['venue_ban', PLAYER_NAMES[4]],
-      ['life_ban', PLAYER_NAMES[5]],
+      ['life_ban', PLAYER_NAMES[5]], // Harbour Eagles
     ]);
     const names = view.restrictions.map((r) => r.name);
     expect(names).not.toContain(SUSPENDED[3]); // weeks blank
@@ -75,12 +75,12 @@ describe('buildSupervisorView', () => {
     const { view } = build();
     const vb = view.restrictions.find((r) => r.kind === 'venue_ban')!;
     expect(vb.group).toBeNull();
-    expect(vb.reason).toBe('Venue ban pending hearing');
+    expect(vb.reason).toBe("Can't attend any venue until the hearing");
     expect(vb.team).toBe('Central Bears');
-    expect(vb.division).toBe('1');
+    expect(vb.division).toBe('Section 1');
     const lb = view.restrictions.find((r) => r.kind === 'life_ban')!;
     expect(lb.group).toBeNull();
-    expect(lb.reason).toBe('Life ban');
+    expect(lb.reason).toBe("Life ban: can't take part");
   });
 
   it('includes the hearing date in a venue ban reason when set', () => {
@@ -88,7 +88,7 @@ describe('buildSupervisorView', () => {
     const data = readAll(port);
     data.cases.find((c) => c.ban)!.hearingDate = '2026-12-14';
     const vb = buildSupervisorView(data, TODAY).restrictions.find((r) => r.kind === 'venue_ban')!;
-    expect(vb.reason).toBe('Venue ban pending hearing on 14 Dec 2026');
+    expect(vb.reason).toBe("Can't attend any venue until the hearing on 14 Dec 2026");
   });
 
   it('never lists a Charges Dismissed case, even with the ban ticked and not Complete (any case or spacing)', () => {
@@ -121,6 +121,15 @@ describe('buildSupervisorView', () => {
     expect(lb).toContain(PLAYER_NAMES[5]);
   });
 
+  it('gives the start date only for a suspension that has not started yet', () => {
+    const { view } = build();
+    const by = (n: string) => view.restrictions.find((r) => r.name === n)!;
+    expect(by(SUSPENDED[2]).starts).toBe('2026-12-10');
+    expect(by(SUSPENDED[0]).starts).toBeNull();
+    expect(by(SUSPENDED[1]).starts).toBeNull();
+    expect(by(PLAYER_NAMES[4]).starts).toBeNull();
+  });
+
   it('flags suspensions ending this week and maps the group', () => {
     const { view } = build();
     const ends = view.restrictions.find((r) => r.name === SUSPENDED[1])!;
@@ -143,7 +152,7 @@ describe('buildSupervisorView', () => {
 describe('filterRestrictions', () => {
   const mk = (o: Partial<RestrictionDTO>): RestrictionDTO => ({
     name: 'X', role: 'Player', team: 'T', division: 'D', group: null, kind: 'suspension', reason: '',
-    served: null, weeks: null, returnDate: null, endsThisWeek: false, ...o,
+    served: null, weeks: null, returnDate: null, endsThisWeek: false, starts: null, ...o,
   });
   const list = [
     mk({ name: 'Dan Cosgrove', team: 'Hawks', group: 'Senior (Sun-Thu)' }),

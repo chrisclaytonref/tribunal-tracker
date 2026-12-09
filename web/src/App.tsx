@@ -12,13 +12,14 @@ import { Supervisor } from './screens/Supervisor';
 import { Users } from './screens/Users';
 import logo from './assets/waverley-officials.png';
 import { ThemeToggle } from './ThemeToggle';
+import { confirmDiscard } from './unsaved';
 
 interface Me { email: string; name: string; role: Role }
 
 interface Route {
   /** matches the path (without '#') */
   match: RegExp;
-  render: (m: RegExpMatchArray) => ComponentChildren;
+  render: (m: RegExpMatchArray, me: Me) => ComponentChildren;
   adminOnly?: boolean;
 }
 
@@ -29,7 +30,7 @@ const ROUTES: Route[] = [
   { match: /^\/suspensions$/, render: () => <Suspensions /> },
   { match: /^\/case\/([^/]+)$/, render: (m) => <CasePage caseId={decodeURIComponent(m[1])} /> },
   { match: /^\/supervisor$/, render: () => <Supervisor /> },
-  { match: /^\/users$/, render: () => <Users />, adminOnly: true },
+  { match: /^\/users$/, render: (_m, me) => <Users me={me.email} />, adminOnly: true },
 ];
 
 const NAV: { href: string; label: string; adminOnly?: boolean }[] = [
@@ -46,8 +47,19 @@ function currentPath(): string {
 
 function useHashPath(): string {
   const [path, setPath] = useState(currentPath());
+  const shown = useRef(path);
   useEffect(() => {
-    const on = () => setPath(currentPath());
+    const on = () => {
+      const next = currentPath();
+      if (next === shown.current) return;
+      // Unsaved edits on this screen: ask before leaving, and stay put if they want to keep them.
+      if (!confirmDiscard()) {
+        history.replaceState(null, '', `#${shown.current}`);
+        return;
+      }
+      shown.current = next;
+      setPath(next);
+    };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
@@ -113,6 +125,7 @@ export function App() {
   if (status === 'loading' || !user) return <p class="loading">Loading…</p>;
 
   const doSignOut = () => {
+    if (!confirmDiscard()) return;
     signOut();
     setSessionActive(false);
     setUser(null);
@@ -158,13 +171,17 @@ export function App() {
           ) : (
             <>
               <div class="title"><img class="logo" src={logo} alt="Waverley Officials" /></div>
-              <span class="summary">{user.name} · {user.role}</span>
-              <ThemeToggle />
               <button type="button" class="link" onClick={doSignOut}>Sign out</button>
             </>
           )}
         </header>
-        <main class="content">{matched ? matched.render(path.match(matched.match)!) : null}</main>
+        <main class="content">{matched ? matched.render(path.match(matched.match)!, user) : null}</main>
+        {!showNav && (
+          <footer class="solo-foot no-print">
+            <span class="summary">Signed in as {user.name} · {user.role}</span>
+            <ThemeToggle />
+          </footer>
+        )}
       </div>
       {expired && (
         <div class="overlay" role="dialog" aria-modal="true" aria-label="Sign in again">

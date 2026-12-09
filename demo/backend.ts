@@ -18,6 +18,12 @@ function suspension(name: string, n: string, role: string, team: string, divisio
   return row;
 }
 
+const DEMO_ACCOUNT =
+  'Late in the third quarter, after a foul was called against him, the player walked towards the referee and '
+  + 'swore at them twice. He was warned by the second referee and continued to argue until his coach took him '
+  + 'to the bench. A technical foul was given. (Made-up account for testing.)';
+const DEMO_NOTE = 'Club contact asked for the hearing to be after school hours. (Made-up note.)';
+
 function demoTabs() {
   const tabs = defaultTabs();
   // A fuller All Suspensions tab, with made-up people across competition groups.
@@ -31,6 +37,17 @@ function demoTabs() {
   ];
   // Give the hearing-set case a hearing this week so it shows on the board.
   const tc = tabs['Tribunal Cases']!;
+  // The test fixtures use marker text; give testers wording that reads like a real (made-up) report.
+  for (const rows of Object.values(tabs)) {
+    for (const r of rows ?? []) {
+      r.forEach((c, i) => {
+        if (typeof c !== 'string') return;
+        if (c.startsWith('FIXTURE-ACCOUNT')) r[i] = DEMO_ACCOUNT;
+        else if (c.startsWith('FIXTURE-NOTE')) r[i] = DEMO_NOTE;
+        else if (c === 'Fixture Stadium') r[i] = 'Parkview Stadium';
+      });
+    }
+  }
   const row003 = tc.find((r) => r[TC.caseId] === 'TC-003');
   if (row003) row003[TC.hearing] = { date: '2026-12-10' };
   tabs['Change Log'] = [['Timestamp', 'User', 'Case ID', 'Tab', 'Field', 'Old value', 'New value']];

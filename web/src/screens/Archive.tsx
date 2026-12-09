@@ -27,8 +27,12 @@ export function Archive() {
           <option value="">All outcomes</option>
           {outcomes.map((o) => <option value={o}>{o}</option>)}
         </select>
-        <input type="date" aria-label="Received from" title="Received from" value={from} onInput={(e) => setFrom(e.currentTarget.value)} />
-        <input type="date" aria-label="Received to" title="Received to" value={to} onInput={(e) => setTo(e.currentTarget.value)} />
+        <label class="inline">Received from
+          <input type="date" value={from} onInput={(e) => setFrom(e.currentTarget.value)} />
+        </label>
+        <label class="inline">to
+          <input type="date" aria-label="Received to" value={to} onInput={(e) => setTo(e.currentTarget.value)} />
+        </label>
       </div>
       <div class="tablewrap">
         <table>

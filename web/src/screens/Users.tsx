@@ -5,7 +5,13 @@ import { useLoad } from './common';
 
 const ROLES: Role[] = ['Admin', 'Tribunal', 'Supervisor'];
 
-export function Users() {
+const ROLE_NOTE: Record<Role, string> = {
+  Admin: 'can see and change everything, including who has access',
+  Tribunal: 'can see and change cases and suspensions',
+  Supervisor: "can only see who can't take part and recent outcomes",
+};
+
+export function Users({ me = '' }: { me?: string }) {
   const { data, error, reload } = useLoad<UserRecord[]>('users');
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
@@ -16,6 +22,12 @@ export function Users() {
   const messageOf = (e: unknown) => (e instanceof ApiError && e.code === 'validation' ? e.message : 'Could not save. Please try again.');
 
   async function saveRow(u: UserRecord, change: Partial<SaveUserRequest>) {
+    const question = change.role !== undefined && change.role !== u.role
+      ? `Change ${u.name} from ${u.role} to ${change.role}? They ${ROLE_NOTE[change.role]}.`
+      : change.active === false ? `Remove access for ${u.name}? They won't be able to sign in until it's turned back on.`
+      : change.active === true ? `Give ${u.name} access again as ${u.role}?`
+      : null;
+    if (question && !window.confirm(question)) { reload(); return; }
     setRowError(null);
     try {
       await call<UserRecord>('saveUser', { email: u.email, name: u.name, role: u.role, active: u.active, ...change });
@@ -56,23 +68,29 @@ export function Users() {
         <table>
           <thead><tr><th>Email</th><th>Name</th><th>Role</th><th>Active</th></tr></thead>
           <tbody>
-            {data.map((u) => (
+            {data.map((u) => {
+              const self = !!me && u.email.toLowerCase() === me.toLowerCase();
+              return (
               <>
                 <tr>
                   <td>{u.email}</td>
                   <td>{u.name}</td>
                   <td>
-                    <select aria-label={`Role for ${u.email}`} value={u.role} onChange={(e) => saveRow(u, { role: (e.target as HTMLSelectElement).value as Role })}>
+                    <select aria-label={`Role for ${u.email}`} value={u.role} disabled={self}
+                      title={self ? "You can't change your own access" : undefined} onChange={(e) => saveRow(u, { role: (e.target as HTMLSelectElement).value as Role })}>
                       {ROLES.map((r) => <option value={r}>{r}</option>)}
                     </select>
                   </td>
                   <td>
-                    <input type="checkbox" aria-label={`Active for ${u.email}`} checked={u.active} onChange={() => saveRow(u, { active: !u.active })} />
+                    <input type="checkbox" aria-label={`Active for ${u.email}`} checked={u.active} disabled={self}
+                      onChange={() => saveRow(u, { active: !u.active })} />
+                    {self && <span class="muted"> (you)</span>}
                   </td>
                 </tr>
                 {rowError?.email === u.email && <tr><td colSpan={4}><p class="error" role="alert">{rowError.message}</p></td></tr>}
               </>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>

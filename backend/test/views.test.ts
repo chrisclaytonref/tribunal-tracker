@@ -36,6 +36,11 @@ describe('buildBoard', () => {
     expect(card(b, 'TC-001')?.tags).toContain('U18');
   });
 
+  it('gives each card its received date, for its age', () => {
+    const b = buildBoard(data(), TODAY);
+    expect(card(b, 'TC-002')?.received).toBe('2026-12-03');
+  });
+
   it('tags alternate procedure and rescheduled', () => {
     const t = defaultTabs();
     t['Tribunal Cases']![TC.FIRST_ROW - 1 + 0][TC.status] = 'Alternate Procedure';

@@ -13,7 +13,7 @@ import { Supervisor } from '../src/screens/Supervisor';
 function r(over: Partial<RestrictionDTO>): RestrictionDTO {
   return {
     name: 'Sam Example', role: 'Player', team: 'Rockets', division: 'Senior Men', group: 'Senior (Sun-Thu)',
-    kind: 'suspension', reason: 'Offensive language', served: 1, weeks: 3, returnDate: '2026-12-22', endsThisWeek: false, ...over,
+    kind: 'suspension', reason: 'Offensive language', served: 1, weeks: 3, returnDate: '2026-12-22', endsThisWeek: false, starts: null, ...over,
   };
 }
 function load(d: Partial<SupervisorDTO> = {}) {
@@ -63,7 +63,7 @@ describe('Supervisor', () => {
     load();
     render(<Supervisor />);
     await screen.findByText('Sam Example');
-    expect(screen.getByText('Suspended · 1 of 3 weeks · back 22 Dec 2026')).toBeTruthy();
+    expect(screen.getByText('Suspended · week 2 of 3 · back 22 Dec 2026')).toBeTruthy();
     expect(screen.getByText('Last week · clear from 15 Dec 2026')).toBeTruthy();
     expect(screen.getByText('Last week · clear from 15 Dec 2026').closest('.rcard')!.className).toContain('ends');
     expect(screen.getByText('Banned from all venues')).toBeTruthy();
@@ -105,9 +105,44 @@ describe('Supervisor', () => {
     render(<Supervisor />);
     await screen.findByText('Ann Madeup');
     expect(screen.getByText('Suspension · 2 weeks · Served')).toBeTruthy();
-    expect(screen.getByText('Suspension · 3 weeks · In progress')).toBeTruthy();
-    expect(screen.getByText('Suspension · 4 weeks · Not started')).toBeTruthy();
+    expect(screen.getByText('Suspension · 3 weeks · Serving')).toBeTruthy();
+    expect(screen.getByText('Suspension · 4 weeks · Not started yet')).toBeTruthy();
     expect(screen.getByText('Suspension · 5 weeks · Details incomplete')).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/in_progress|not_yet/);
+  });
+
+  it('shows when an upcoming suspension starts', async () => {
+    load({ restrictions: [r({ name: 'Una Later', served: 0, weeks: 3, starts: '2026-12-10', returnDate: '2026-12-31' })] });
+    render(<Supervisor />);
+    await screen.findByText('Una Later');
+    expect(screen.getByText('Starts 10 Dec 2026 · 3 weeks · back 31 Dec 2026')).toBeTruthy();
+  });
+
+  it('groups people under their team', async () => {
+    load();
+    render(<Supervisor />);
+    await screen.findByText('Sam Example');
+    const teams = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+    expect(teams).toEqual(['Rockets', 'Comets', 'Hawks']);
+  });
+
+  it('shows when the list was checked and refreshes it on demand', async () => {
+    load();
+    render(<Supervisor />);
+    await screen.findByText('Sam Example');
+    expect(await screen.findByText(/^Checked /)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await vi.waitFor(() => expect(callMock).toHaveBeenCalledTimes(2));
+    expect(callMock).toHaveBeenLastCalledWith('supervisor', undefined);
+  });
+
+  it('prints the list', async () => {
+    load();
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {});
+    render(<Supervisor />);
+    await screen.findByText('Sam Example');
+    fireEvent.click(screen.getByRole('button', { name: 'Print' }));
+    expect(print).toHaveBeenCalled();
+    print.mockRestore();
   });
 });

@@ -2,12 +2,12 @@ import type { SheetPort } from './port';
 import { ApiError } from './errors';
 import { findActiveUser, verifyIdToken, type TokenInfoFetcher } from './auth';
 import { readAll, readUsers } from './model';
-import { buildArchive, buildBoard, buildSuspensions, loadCaseDetail } from './views';
+import { buildArchive, buildBoard, buildSuspensions, editorLists, linkableCases, loadCaseDetail } from './views';
 import { removeSuspension, saveCase, saveSuspension } from './writes';
 import { listUsers, saveUser } from './users';
 import { buildSupervisorView } from './supervisor';
 import type {
-  ApiResponse, RemoveSuspensionRequest, Role, SaveCaseRequest, SaveSuspensionRequest, SaveUserRequest, UserRecord,
+  ApiResponse, RemoveSuspensionRequest, Role, SaveCaseRequest, SaveSuspensionRequest, SaveUserRequest, SuspensionsDTO, UserRecord,
 } from '../../shared/types';
 
 export { ApiError } from './errors';
@@ -39,10 +39,13 @@ const ACTIONS: Record<string, ActionDef> = {
   archive: { roles: STAFF, run: ({ deps }) => buildArchive(readAll(deps.port)) },
   suspensions: {
     roles: STAFF,
-    run: ({ deps }) => {
+    run: ({ deps }): SuspensionsDTO => {
       const today = deps.port.today();
       const d = readAll(deps.port);
-      return { rows: buildSuspensions(d, today), freeSlots: buildBoard(d, today).freeSlots };
+      return {
+        rows: buildSuspensions(d, today), freeSlots: buildBoard(d, today).freeSlots,
+        lists: editorLists(deps.port), cases: linkableCases(d),
+      };
     },
   },
   case: {

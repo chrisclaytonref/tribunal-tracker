@@ -22,5 +22,6 @@ export function useLoad<T>(action: string, payload?: unknown): Loaded<T> {
 
 export function SlotBanner({ freeSlots }: { freeSlots: number }) {
   if (freeSlots >= 5) return null;
-  return <p class="banner">Only {freeSlots} suspension slots left in the sheet. Ask the sheet owner to add more (see SETUP.md).</p>;
+  const slots = freeSlots === 1 ? '1 suspension slot' : `${freeSlots} suspension slots`;
+  return <p class="banner">Only {slots} left in the sheet. Ask the sheet owner to add more (see SETUP.md).</p>;
 }

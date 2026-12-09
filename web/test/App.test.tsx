@@ -35,6 +35,7 @@ vi.mock('../src/api', () => ({
 vi.mock('../src/screens/Board', () => ({ Board: () => <h1>Board</h1> }));
 vi.mock('../src/screens/Supervisor', () => ({ Supervisor: () => <h1>Supervisor view</h1> }));
 vi.mock('../src/screens/Users', () => ({ Users: () => <h1>Users</h1> }));
+vi.mock('../src/screens/Archive', () => ({ Archive: () => <h1>Archive</h1> }));
 
 import { App } from '../src/App';
 import * as auth from '../src/auth';
@@ -60,7 +61,7 @@ describe('App', () => {
     await waitFor(() => expect(window.location.hash).toBe('#/supervisor'));
     expect(await screen.findByRole('heading', { name: 'Supervisor view' })).toBeTruthy();
     expect(screen.queryByText('Board')).toBeNull();
-    expect(screen.getByText('Pat Example · Supervisor')).toBeTruthy();
+    expect(screen.getByText('Signed in as Pat Example · Supervisor')).toBeTruthy();
   });
 
   it('redirects a Tribunal user from #/users to #/', async () => {
@@ -134,5 +135,22 @@ describe('App', () => {
     render(<App />);
     errorCb("Google sign-in couldn't load. Check your connection and reload the page.");
     expect(await screen.findByText("Google sign-in couldn't load. Check your connection and reload the page.")).toBeTruthy();
+  });
+
+  it('asks before leaving a case with unsaved changes, and stays if the answer is no', async () => {
+    await signIn('Tribunal', '#/case/TC-077');
+    await screen.findByLabelText('Notes');
+    fireEvent.input(screen.getByLabelText('Notes'), { target: { value: 'Half-typed note' } });
+    const ask = vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
+    window.location.hash = '#/archive';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect(ask).toHaveBeenCalledWith('You have changes that are not saved. Discard them?');
+    expect(window.location.hash).toBe('#/case/TC-077');
+    expect((screen.getByLabelText('Notes') as HTMLTextAreaElement).value).toBe('Half-typed note');
+    ask.mockReturnValueOnce(true);
+    window.location.hash = '#/archive';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await waitFor(() => expect(screen.queryByLabelText('Notes')).toBeNull());
+    ask.mockRestore();
   });
 });

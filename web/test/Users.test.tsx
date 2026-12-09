@@ -52,15 +52,38 @@ describe('Users', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Email is not valid.');
   });
 
-  it('saves a row immediately when its role or active changes', async () => {
+  it('asks before changing a role or removing access, then saves', async () => {
     load();
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<Users />);
     await screen.findByText('sam@example.com');
     fireEvent.change(screen.getByLabelText('Role for sam@example.com'), { target: { value: 'Admin' } });
+    expect(ask).toHaveBeenLastCalledWith('Change Sam Example from Tribunal to Admin? They can see and change everything, including who has access.');
     await waitFor(() => expect(saves().length).toBe(1));
     expect(saves()[0][1]).toEqual({ email: 'sam@example.com', name: 'Sam Example', role: 'Admin', active: true });
     fireEvent.click(screen.getByLabelText('Active for sam@example.com'));
+    expect(ask).toHaveBeenLastCalledWith("Remove access for Sam Example? They won't be able to sign in until it's turned back on.");
     await waitFor(() => expect(saves().length).toBe(2));
     expect(saves()[1][1]).toEqual({ email: 'sam@example.com', name: 'Sam Example', role: 'Tribunal', active: false });
+    ask.mockRestore();
+  });
+
+  it('saves nothing when the change is not confirmed', async () => {
+    load();
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<Users />);
+    await screen.findByText('sam@example.com');
+    fireEvent.click(screen.getByLabelText('Active for sam@example.com'));
+    expect(saves().length).toBe(0);
+    ask.mockRestore();
+  });
+
+  it("locks the signed-in admin's own role and access", async () => {
+    load();
+    render(<Users me="Sam@Example.com" />);
+    await screen.findByText('sam@example.com');
+    expect((screen.getByLabelText('Role for sam@example.com') as HTMLSelectElement).disabled).toBe(true);
+    expect((screen.getByLabelText('Active for sam@example.com') as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText('(you)')).toBeTruthy();
   });
 });

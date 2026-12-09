@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { CaseDetailDTO, CaseEditable, Charge, SaveCaseRequest, SuspensionDTO } from '../../../shared/types';
 import { ApiError, call } from '../api';
-import { fieldLabel, formatDate, formatMelbourneDate, stateLabel } from '../format';
+import { fieldLabel, formatDate, formatMelbourneDate, plural, suspensionStatus } from '../format';
+import { useUnsaved } from '../unsaved';
 import { useLoad } from './common';
 
 const STEPS = ['Report received', 'Notice issued', 'Hearing set', 'Outcome', 'Suspension'];
@@ -63,17 +64,27 @@ function changesOf(f: Form, base: CaseEditable): CaseEditable {
 
 interface Flags { confirmOverMax?: boolean; confirmRemoveSuspension?: boolean }
 
+const HEARING_SET = 'Hearing Date Set';
+
+/** The one thing the case needs next, judged from what's on screen. */
+function nextStep(f: Form): string | null {
+  if (f.status === 'Complete') return null;
+  if (!f.hearingDate && !f.outcome) return 'Next: set a hearing date';
+  if (!f.outcome) return 'Next: record the outcome after the hearing';
+  if (f.outcome === 'Suspension' && f.weeks.trim() === '') return 'Next: enter the penalty in weeks';
+  return 'Next: mark the case Complete';
+}
+
 /** A select's options with a blank choice first (and the current value kept even if it's not in the list). */
 const withBlank = (current: string, list: string[]): string[] => [...new Set(['', current, ...list])];
 
 function SuspensionStatus({ s }: { s: SuspensionDTO }) {
   const c = s.calc;
-  const status = c.state === 'in_progress' ? `${stateLabel(c.state)} · served ${c.served} of ${s.weeks ?? 0} weeks` : stateLabel(c.state);
   return (
     <div class="susp-status hint">
-      <div>{status}</div>
+      <div>{suspensionStatus(c, s.weeks)}</div>
       {c.returnDate && <div>Back {formatDate(c.returnDate)}</div>}
-      {s.backdatedTo && c.backdateCredit !== null && <div>Backdate credit: {c.backdateCredit} weeks</div>}
+      {s.backdatedTo && c.backdateCredit !== null && <div>Backdate credit: {plural(c.backdateCredit, 'week')}</div>}
     </div>
   );
 }
@@ -122,6 +133,11 @@ function Editor({ d, onSaved, onReload }: { d: CaseDetailDTO; onSaved: (fresh: C
   const [confirm, setConfirm] = useState<{ message: string; flags: Flags } | null>(null);
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
   const base = baseOf(d);
+  const dirty = JSON.stringify(changesOf(form, base)) !== JSON.stringify(changesOf(formOf(d), base));
+  useUnsaved('case', dirty);
+  const next = nextStep(form);
+  const offerHearingStatus = !!form.hearingDate && !base.hearingDate && form.status !== HEARING_SET
+    && form.status !== 'Complete' && d.lists.status.includes(HEARING_SET);
 
   async function send(flags: Flags) {
     const req: SaveCaseRequest = {
@@ -148,8 +164,9 @@ function Editor({ d, onSaved, onReload }: { d: CaseDetailDTO; onSaved: (fresh: C
   }
   return (
     <>
-      <form class="panel" onSubmit={(e) => { e.preventDefault(); void send({}); }}>
+      <form class="panel editor" onSubmit={(e) => { e.preventDefault(); void send({}); }}>
         <h2>Tribunal progress</h2>
+        {next && <p class="next-step">{next}</p>}
         <Field id="f-status" label="Status">
           <select id="f-status" value={form.status} onChange={(e) => set('status', e.currentTarget.value)}>
             {withBlank(form.status, d.lists.status).map((s) => <option value={s}>{s}</option>)}
@@ -157,6 +174,9 @@ function Editor({ d, onSaved, onReload }: { d: CaseDetailDTO; onSaved: (fresh: C
         </Field>
         <Field id="f-hearing" label="Hearing date">
           <input id="f-hearing" type="date" value={form.hearingDate} onInput={(e) => set('hearingDate', e.currentTarget.value)} />
+          {offerHearingStatus && (
+            <button type="button" class="link" onClick={() => set('status', HEARING_SET)}>Set status to {HEARING_SET}</button>
+          )}
         </Field>
         <div class="f check">
           <input id="f-ban" type="checkbox" checked={form.ban} onChange={(e) => set('ban', e.currentTarget.checked)} />
@@ -200,7 +220,10 @@ function Editor({ d, onSaved, onReload }: { d: CaseDetailDTO; onSaved: (fresh: C
             {problem.code === 'conflict' && <> <button type="button" class="link" onClick={onReload}>Reload</button></>}
           </div>
         )}
-        <button type="submit" class="primary" disabled={busy}>Save changes</button>
+        <div class="save-bar">
+          {dirty && <span class="unsaved">Unsaved changes</span>}
+          <button type="submit" class="primary" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>
+        </div>
       </form>
       {confirm && (
         <div class="modal" role="dialog" aria-modal="true" aria-label="Confirm">
@@ -294,7 +317,6 @@ export function CasePage({ caseId }: { caseId: string }) {
         </div>
       )}
       <div class="case-grid">
-        <div><Report d={detail} /></div>
         <div>
           <Editor
             key={version}
@@ -302,6 +324,9 @@ export function CasePage({ caseId }: { caseId: string }) {
             onSaved={(fresh, offerComplete) => { setDetail(fresh); setVersion((v) => v + 1); setOffer(offerComplete); }}
             onReload={() => { setOffer(false); reload(); }}
           />
+        </div>
+        <div>
+          <Report d={detail} />
           <History d={detail} />
         </div>
       </div>

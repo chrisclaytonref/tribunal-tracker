@@ -6,7 +6,7 @@ import { highestMax, mostSerious } from './charges';
 import { computeSuspension } from './suspension';
 import { weekRange } from './dates';
 import type {
-  ArchiveRowDTO, BoardColumn, BoardDTO, CardDTO, CaseDetailDTO, CaseRecord, EditorLists, LogEntryDTO, SuspensionDTO,
+  ArchiveRowDTO, BoardColumn, BoardDTO, CardDTO, CaseDetailDTO, CaseRecord, EditorLists, LinkableCaseDTO, LogEntryDTO, SuspensionDTO,
 } from '../../shared/types';
 
 const COLUMNS: BoardColumn[] = ['New report', 'Notice issued', 'Info requested', 'Hearing set', 'Delayed', 'Escalated'];
@@ -33,7 +33,7 @@ function toCard(c: CaseRecord, column: BoardColumn, statusTag?: string): CardDTO
   if (statusTag) tags.push(statusTag);
   if (NEEDS_DATE.has(column) && !c.hearingDate) tags.push('No hearing date');
   if (c.under18) tags.push('U18');
-  return { caseId: c.caseId, name: c.name, role: c.role, teamDivision: teamDivision(c), hearingDate: c.hearingDate, tags };
+  return { caseId: c.caseId, name: c.name, role: c.role, teamDivision: teamDivision(c), hearingDate: c.hearingDate, tags, received: c.received };
 }
 
 export function buildSuspensions(d: SheetData, today: string): SuspensionDTO[] {
@@ -59,6 +59,18 @@ export function buildBoard(d: SheetData, today: string): BoardDTO {
     columns,
     freeSlots: d.freeSlotRows.length,
   };
+}
+
+/** Cases with no linked suspension (never Charges Dismissed), newest first. */
+export function linkableCases(d: SheetData): LinkableCaseDTO[] {
+  const linked = new Set(d.suspensions.map((s) => s.caseId).filter(Boolean));
+  return d.cases
+    .filter((c) => c.caseId && !linked.has(c.caseId) && c.outcome.trim().toLowerCase() !== 'charges dismissed')
+    .sort((a, b) => (b.received ?? '').localeCompare(a.received ?? '') || a.caseId.localeCompare(b.caseId))
+    .map((c) => ({
+      caseId: c.caseId, name: c.name, role: c.role, team: c.team, section: c.section,
+      charge: mostSerious(c.charges, d.guide), hearingDate: c.hearingDate, maxPenalty: highestMax(c.charges),
+    }));
 }
 
 export function buildArchive(d: SheetData): ArchiveRowDTO[] {

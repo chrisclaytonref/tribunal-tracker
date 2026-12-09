@@ -68,6 +68,10 @@ describe('router reads', () => {
     const r = call(USER_EMAILS.tribunal, 'suspensions');
     expect(r.ok && Array.isArray((r.data as { rows: unknown[] }).rows)).toBe(true);
     expect(r.ok && typeof (r.data as { freeSlots: number }).freeSlots).toBe('number');
+    const data = (r as { data: { lists: { charge: string[] }; cases: { caseId: string; name: string; charge: string }[] } }).data;
+    expect(Array.isArray(data.lists.charge)).toBe(true);
+    // TC-001..003 already have a suspension and TC-004 was dismissed
+    expect(data.cases.map((c) => c.caseId)).toEqual(['TC-006', 'TC-005']);
   });
   it('case returns detail, not_found for unknown id, validation for missing id', () => {
     const ok = call(USER_EMAILS.tribunal, 'case', { caseId: 'TC-001' });

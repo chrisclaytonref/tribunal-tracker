@@ -9,7 +9,7 @@ export function formatDate(iso: string | null | undefined): string {
 
 /** Readable labels for suspension states, used wherever a state is shown. */
 const STATE_LABELS: Record<string, string> = {
-  served: 'Served', in_progress: 'In progress', not_yet: 'Not started', incomplete: 'Details incomplete',
+  served: 'Served', in_progress: 'Serving', not_yet: 'Not started yet', incomplete: 'Details incomplete',
 };
 export function stateLabel(state: string): string {
   return STATE_LABELS[state] ?? state;
@@ -31,4 +31,29 @@ const FIELD_LABELS: Record<string, string> = {
 };
 export function fieldLabel(field: string): string {
   return FIELD_LABELS[field] ?? field;
+}
+
+/** "1 week", "3 weeks". */
+export const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** The current time as e.g. "7:02 pm". */
+export function clockTime(d: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-AU', { hour: 'numeric', minute: '2-digit', hour12: true }).format(d);
+}
+
+/** Today's date in Australia/Melbourne as 'YYYY-MM-DD'. */
+export function melbourneToday(d: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Melbourne', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+}
+
+/** A suspension's status in a few words: "Starts 10 Dec 2026", "Serving week 2 of 4", "Served". */
+export function suspensionStatus(c: { state: string; start: string | null; served: number }, weeks: number | null): string {
+  if (c.state === 'in_progress') return `Serving week ${Math.min(weeks ?? 0, c.served + 1)} of ${weeks ?? 0}`;
+  if (c.state === 'not_yet' && c.start) return `Starts ${formatDate(c.start)}`;
+  return stateLabel(c.state);
+}
+
+/** 'YYYY-MM-DD' plus n days. */
+export function addDaysIso(iso: string, n: number): string {
+  return new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 }

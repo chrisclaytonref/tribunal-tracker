@@ -56,7 +56,7 @@ Do this from the sheet owner's Google account.
    - `VITE_GOOGLE_CLIENT_ID`: the Client ID from section 2.
 3. Push to the `main` branch (or open the `Actions` tab, pick `Deploy to GitHub Pages` and click `Run workflow`). The workflow runs the tests, builds the site and publishes it.
 4. When it finishes the app is at `https://<github-user>.github.io/<repo>/`.
-5. A test version with made-up people and cases is always published at `https://<github-user>.github.io/<repo>/demo/`. It runs entirely in the browser, never touches the sheet, and lets you sign in as any role. Until both variables above are set, the main address forwards to it.
+5. A test version with made-up people and cases is always published at `https://<github-user>.github.io/<repo>/demo/`. It runs entirely in the browser, never touches the sheet, and lets you sign in as any role. Until both variables above are set, the main address forwards to it. Its orange strip has a **Send feedback** link, which opens a new GitHub issue on this repository. To send testers somewhere else (an email address or a form), add a repository variable `VITE_FEEDBACK_URL`, for example `mailto:someone@example.org?subject=Tribunal%20app%20feedback`.
 
 ## 6. Rules for the sheet once live
 
