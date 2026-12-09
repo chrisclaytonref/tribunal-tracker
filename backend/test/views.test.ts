@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { makePort, defaultTabs } from './fixtures';
 import { readAll } from '../src/model';
-import { buildBoard, buildArchive, buildSuspensions, buildCaseDetail, readLog } from '../src/views';
+import { buildBoard, buildPastCases, buildSuspensions, buildCaseDetail, readLog } from '../src/views';
 import { TC, AS } from '../src/columns';
 import type { EditorLists } from '../../shared/types';
 
@@ -86,13 +86,11 @@ describe('buildSuspensions', () => {
   });
 });
 
-describe('buildArchive', () => {
-  it('lists Complete cases only, newest received first', () => {
-    const t = defaultTabs();
-    t['Tribunal Cases']![TC.FIRST_ROW - 1 + 3][TC.status] = 'Complete';
-    const a = buildArchive(data(t));
-    expect(a.map((r) => r.caseId)).toEqual(['TC-006', 'TC-004']);
-    expect(a[0]).toMatchObject({ outcome: 'Life Ban', hearingDate: '2026-11-26' });
+describe('buildPastCases', () => {
+  it('lists every case, newest received first then by case ID', () => {
+    const a = buildPastCases(data());
+    expect(a.map((r) => r.caseId)).toEqual(['TC-002', 'TC-006', 'TC-005', 'TC-004', 'TC-003', 'TC-001']);
+    expect(a.find((r) => r.caseId === 'TC-006')).toMatchObject({ status: 'Complete', outcome: 'Life Ban', hearingDate: '2026-11-26' });
   });
 });
 

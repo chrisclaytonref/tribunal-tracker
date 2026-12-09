@@ -6,7 +6,7 @@ import { highestMax, mostSerious } from './charges';
 import { computeSuspension } from './suspension';
 import { weekRange } from './dates';
 import type {
-  ArchiveRowDTO, BoardColumn, BoardDTO, CardDTO, CaseDetailDTO, CaseRecord, EditorLists, LinkableCaseDTO, LogEntryDTO, SuspensionDTO,
+  BoardColumn, BoardDTO, CardDTO, CaseDetailDTO, CaseRecord, EditorLists, LinkableCaseDTO, LogEntryDTO, PastCaseDTO, SuspensionDTO,
 } from '../../shared/types';
 
 const COLUMNS: BoardColumn[] = ['New report', 'Notice issued', 'Info requested', 'Hearing set', 'Delayed', 'Escalated'];
@@ -24,7 +24,10 @@ const STATUS_MAP: Record<string, { column: BoardColumn; tag?: string }> = {
 };
 const NEEDS_DATE = new Set<BoardColumn>(['Notice issued', 'Info requested', 'Hearing set']);
 
-const teamDivision = (c: CaseRecord): string => [c.team, c.section].filter(Boolean).join(' · ');
+/** A case's section is often just a number ("1"); show it as "Section 1". */
+export const sectionLabel = (s: string): string => (/^\d+$/.test(s.trim()) ? `Section ${s.trim()}` : s);
+
+export const teamDivision = (c: CaseRecord): string => [c.team, c.section].filter(Boolean).join(' · ');
 const isComplete = (c: CaseRecord): boolean => c.status === 'Complete';
 
 function toCard(c: CaseRecord, column: BoardColumn, statusTag?: string): CardDTO {
@@ -73,12 +76,12 @@ export function linkableCases(d: SheetData): LinkableCaseDTO[] {
     }));
 }
 
-export function buildArchive(d: SheetData): ArchiveRowDTO[] {
-  return d.cases
-    .filter(isComplete)
-    .sort((a, b) => (b.received ?? '').localeCompare(a.received ?? ''))
+/** Every case, newest received first, then by case ID. */
+export function buildPastCases(d: SheetData): PastCaseDTO[] {
+  return [...d.cases]
+    .sort((a, b) => (b.received ?? '').localeCompare(a.received ?? '') || a.caseId.localeCompare(b.caseId))
     .map((c) => ({
-      caseId: c.caseId, name: c.name, teamDivision: teamDivision(c), outcome: c.outcome,
+      caseId: c.caseId, name: c.name, teamDivision: teamDivision(c), status: c.status, outcome: c.outcome,
       hearingDate: c.hearingDate, received: c.received,
     }));
 }

@@ -72,6 +72,20 @@ export interface LinkableCaseDTO {
   caseId: string; name: string; role: string; team: string; section: string; charge: string;
   hearingDate: string | null; maxPenalty: { weeks: number | null; life: boolean };
 }
+export type PenaltyKind = 'suspension' | 'bond' | 'life_ban' | 'venue_ban';
+export interface PenaltyDTO {
+  kind: PenaltyKind; name: string; team: string; division: string; charge: string;
+  from: string | null; until: string | null; // until null = open-ended; from null only when needsDetails
+  status: string; needsDetails: boolean; caseId: string; row: number | null; // All Suspensions row for suspensions
+}
+export interface PastCaseDTO {
+  caseId: string; name: string; teamDivision: string; status: string; outcome: string;
+  hearingDate: string | null; received: string | null;
+}
+export interface PenaltiesDTO {
+  penalties: PenaltyDTO[]; suspensions: SuspensionDTO[]; freeSlots: number;
+  lists: EditorLists; cases: LinkableCaseDTO[]; pastCases: PastCaseDTO[];
+}
 export interface SuspensionsDTO { rows: SuspensionDTO[]; freeSlots: number; lists: EditorLists; cases: LinkableCaseDTO[] }
 
 export interface LogEntryDTO { timestamp: string; email: string; tab: string; field: string; oldValue: string; newValue: string }

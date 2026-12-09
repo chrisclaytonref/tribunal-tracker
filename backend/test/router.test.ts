@@ -64,14 +64,20 @@ describe('router roles', () => {
 });
 
 describe('router reads', () => {
-  it('suspensions returns rows and freeSlots', () => {
-    const r = call(USER_EMAILS.tribunal, 'suspensions');
-    expect(r.ok && Array.isArray((r.data as { rows: unknown[] }).rows)).toBe(true);
-    expect(r.ok && typeof (r.data as { freeSlots: number }).freeSlots).toBe('number');
-    const data = (r as { data: { lists: { charge: string[] }; cases: { caseId: string; name: string; charge: string }[] } }).data;
-    expect(Array.isArray(data.lists.charge)).toBe(true);
+  it('penalties returns all six keys for Tribunal, forbidden for Supervisor', () => {
+    const r = call(USER_EMAILS.tribunal, 'penalties');
+    expect(r.ok).toBe(true);
+    const data = (r as { data: Record<string, unknown> & { cases: { caseId: string }[] } }).data;
+    expect(Object.keys(data).sort()).toEqual(['cases', 'freeSlots', 'lists', 'pastCases', 'penalties', 'suspensions']);
+    expect(typeof data.freeSlots).toBe('number');
     // TC-001..003 already have a suspension and TC-004 was dismissed
     expect(data.cases.map((c) => c.caseId)).toEqual(['TC-006', 'TC-005']);
+    expect(code(call(USER_EMAILS.supervisor, 'penalties'))).toBe('forbidden');
+  });
+  it('archive and suspensions actions are gone', () => {
+    for (const a of ['archive', 'suspensions']) {
+      expect(call(USER_EMAILS.tribunal, a)).toEqual({ ok: false, error: { code: 'validation', message: 'Unknown action' } });
+    }
   });
   it('case returns detail, not_found for unknown id, validation for missing id', () => {
     const ok = call(USER_EMAILS.tribunal, 'case', { caseId: 'TC-001' });

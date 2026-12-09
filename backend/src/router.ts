@@ -2,12 +2,13 @@ import type { SheetPort } from './port';
 import { ApiError } from './errors';
 import { findActiveUser, verifyIdToken, type TokenInfoFetcher } from './auth';
 import { readAll, readUsers } from './model';
-import { buildArchive, buildBoard, buildSuspensions, editorLists, linkableCases, loadCaseDetail } from './views';
+import { buildBoard, buildPastCases, buildSuspensions, editorLists, linkableCases, loadCaseDetail } from './views';
 import { removeSuspension, saveCase, saveSuspension } from './writes';
 import { listUsers, saveUser } from './users';
 import { buildSupervisorView } from './supervisor';
+import { buildPenalties } from './penalties';
 import type {
-  ApiResponse, RemoveSuspensionRequest, Role, SaveCaseRequest, SaveSuspensionRequest, SaveUserRequest, SuspensionsDTO, UserRecord,
+  ApiResponse, RemoveSuspensionRequest, Role, SaveCaseRequest, SaveSuspensionRequest, SaveUserRequest, PenaltiesDTO, UserRecord,
 } from '../../shared/types';
 
 export { ApiError } from './errors';
@@ -36,15 +37,14 @@ const ACTIONS: Record<string, ActionDef> = {
   me: { roles: ALL, run: ({ user }) => ({ email: user.email, name: user.name, role: user.role }) },
   supervisor: { roles: ALL, run: ({ deps }) => buildSupervisorView(readAll(deps.port), deps.port.today()) },
   board: { roles: STAFF, run: ({ deps }) => buildBoard(readAll(deps.port), deps.port.today()) },
-  archive: { roles: STAFF, run: ({ deps }) => buildArchive(readAll(deps.port)) },
-  suspensions: {
+  penalties: {
     roles: STAFF,
-    run: ({ deps }): SuspensionsDTO => {
+    run: ({ deps }): PenaltiesDTO => {
       const today = deps.port.today();
       const d = readAll(deps.port);
       return {
-        rows: buildSuspensions(d, today), freeSlots: buildBoard(d, today).freeSlots,
-        lists: editorLists(deps.port), cases: linkableCases(d),
+        penalties: buildPenalties(d, today), suspensions: buildSuspensions(d, today), freeSlots: buildBoard(d, today).freeSlots,
+        lists: editorLists(deps.port), cases: linkableCases(d), pastCases: buildPastCases(d),
       };
     },
   },

@@ -24,7 +24,7 @@ export function computeSuspension(s: SuspensionInput, today: string): Suspension
   const state: SuspensionState = served >= weeks ? 'served' : today < start ? 'not_yet' : 'in_progress';
   const label =
     state === 'served' ? 'Served'
-    : state === 'in_progress' ? `Serving: week ${served + 1} of ${weeks}`
+    : state === 'in_progress' ? `Serving week ${served + 1} of ${weeks}`
     : `Starts ${formatLongDate(start)}`;
   return { state, start, lastDay, returnDate: addDays(lastDay, 1), served, remaining, backdateCredit, label };
 }

@@ -1,6 +1,7 @@
 import type { SheetData } from './model';
 import { computeSuspension } from './suspension';
 import { formatLongDate, weekRange } from './dates';
+import { sectionLabel } from './views';
 import type { CompetitionGroup, OutcomeDTO, RestrictionDTO, SupervisorDTO } from '../../shared/types';
 
 const GROUPS: CompetitionGroup[] = ['Senior (Sun-Thu)', 'Junior Saturday', 'Junior Sunday', 'Junior Tuesday'];
@@ -12,8 +13,6 @@ const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 /** Outcomes are compared trimmed and case-insensitively, so legacy or hand-typed values still match. */
 const outcomeIs = (outcome: string, wanted: string): boolean => outcome.trim().toLowerCase() === wanted.toLowerCase();
 const isDismissed = (outcome: string): boolean => outcomeIs(outcome, 'Charges Dismissed');
-/** A case's section is often just a number ("1"); show it as "Section 1". */
-const sectionLabel = (s: string): string => (/^\d+$/.test(s.trim()) ? `Section ${s.trim()}` : s);
 const lower = (s: string): string => s.trim().toLowerCase();
 
 export function buildSupervisorView(d: SheetData, today: string): SupervisorDTO {
