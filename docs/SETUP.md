@@ -81,7 +81,7 @@ The suspension tables have room for rows 6 to 45. To add more:
 
 The Active penalties screen shows when a good behaviour bond ends. That date is stored in `Tribunal Cases` column O.
 
-1. In `Tribunal Cases`, click the header cell O5 and type `Penalty Ends` exactly as written, in row 5.
+1. In `Tribunal Cases`, click the header cell O5 and type `Penalty Ends` exactly as written.
 2. Leave everything else in column O empty. The app fills it in rows 6 and down. Do not put formulas or notes in this column.
 3. The app refuses to save a bond end date until this header is there, and shows an error instead.
 

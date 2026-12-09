@@ -285,6 +285,14 @@ describe('saveCase', () => {
       expect(() => saveCase(p, user, req(p, 'TC-002', { notes: 'just notes' }))).not.toThrow();
     });
 
+    it('with the header missing, a stray date in column O does not block a notes-only save on a non-bond case', () => {
+      const tabs = defaultTabs();
+      tabs['Tribunal Cases']![TC.HEADER_ROW - 1][TC.penaltyEnds] = null;
+      tabs['Tribunal Cases']![7][TC.penaltyEnds] = { date: '2027-06-30' }; // TC-003, not a bond
+      const p = mk({ 'Tribunal Cases': tabs['Tribunal Cases'] });
+      expect(() => saveCase(p, user, req(p, 'TC-003', { notes: 'just notes' }))).not.toThrow();
+    });
+
     it('rejects moving the hearing date to on or after an unchanged bond end', () => {
       const p = withBond('2027-06-30');
       const e = err(() => saveCase(p, user, req(p, 'TC-003', { hearingDate: '2027-07-01' })));
@@ -298,6 +306,13 @@ describe('saveCase', () => {
       const e = err(() => saveCase(p, user, req(p, 'TC-002', { outcome: BOND, hearingDate: '2026-12-10', penaltyEnds: '30/06/2027' })));
       expect(e.code).toBe('validation');
       expect(p.writes).toEqual([]);
+    });
+
+    it('clears a bond end date when penaltyEnds is null', () => {
+      const p = withBond('2027-06-30');
+      saveCase(p, user, req(p, 'TC-003', { penaltyEnds: null }));
+      expect(cell(p, 8) ?? null).toBeNull();
+      expect(logRows(p)).toContainEqual([p.nowIso(), user.email, 'TC-003', 'Tribunal Cases', 'penaltyEnds', '2027-06-30', '']);
     });
 
     it('treats a missing penaltyEnds in changes as no change', () => {

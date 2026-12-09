@@ -50,7 +50,10 @@ export function buildBoard(d: SheetData, today: string): BoardDTO {
     columns.find((x) => x.column === m.column)!.cards.push(toCard(c, m.column, m.tag));
   }
   const { mon, sun } = weekRange(today);
-  const serving = buildSuspensions(d, today).filter((s) => s.calc.state === 'in_progress' || s.calc.state === 'not_yet').length;
+  const dismissed = new Set(d.cases.filter((c) => c.outcome.trim().toLowerCase() === 'charges dismissed').map((c) => c.caseId));
+  const serving = buildSuspensions(d, today)
+    .filter((s) => !(s.caseId && dismissed.has(s.caseId)))
+    .filter((s) => s.calc.state === 'in_progress' || s.calc.state === 'not_yet').length;
   return {
     counts: {
       open: open.length,

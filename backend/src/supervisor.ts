@@ -87,7 +87,7 @@ export function buildSupervisorView(d: SheetData, today: string): SupervisorDTO 
 
   const byCase = new Map(d.suspensions.filter((s) => s.caseId).map((s) => [s.caseId, s]));
   const recentOutcomes: OutcomeDTO[] = d.cases
-    .filter((c) => c.status === 'Complete' && c.outcome.trim() !== '' && !isDismissed(c.outcome))
+    .filter((c) => c.status === 'Complete' && c.outcome.trim() !== '' && !isDismissed(c.outcome) && !outcomeIs(c.outcome, 'Good Behaviour Bond'))
     .map((c) => ({ c, when: c.hearingDate ?? c.received ?? '' }))
     .sort((a, b) => cmp(b.when, a.when) || cmp(a.c.caseId, b.c.caseId))
     .slice(0, 20)

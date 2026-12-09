@@ -73,6 +73,12 @@ describe('buildBoard', () => {
     expect(buildBoard(data(t), TODAY).counts.hearingsThisWeek).toBe(0);
   });
 
+  it('does not count a suspension linked to a Charges Dismissed case as serving', () => {
+    const d = data();
+    d.cases.find((x) => x.caseId === 'TC-003')!.outcome = ' charges DISMISSED ';
+    expect(buildBoard(d, TODAY).counts.serving).toBe(2);
+  });
+
   it('does not count incomplete suspensions as serving', () => {
     const t = defaultTabs();
     t['All Suspensions']![AS.FIRST_ROW - 1 + 4] = [];

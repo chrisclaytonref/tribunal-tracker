@@ -37,7 +37,7 @@ function demoTabs() {
     // Senior suspension on a team that is not in the Senior Teams tab, so "Night not recorded" shows.
     suspension('Hotel Examplar', '15', 'Player', 'Riverside Rovers', 'Senior', 'Unsportsmanlike behaviour', 3, '2026-12-01', ''),
     // Ran April to June 2026, so the Active penalties date filter has something to find.
-    suspension('India Samplerton', '9', 'Player', 'Lakeside Lions', 'Girls U18', 'Fighting', 8, '2026-04-02', ''),
+    suspension('India Samplerton', '9', 'Player', 'Lakeside Lions', 'Girls U18', 'Fighting', 12, '2026-04-02', ''),
   ];
   // Give the hearing-set case a hearing this week so it shows on the board.
   const tc = tabs['Tribunal Cases']!;

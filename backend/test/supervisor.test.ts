@@ -114,6 +114,17 @@ describe('buildSupervisorView', () => {
     expect(JSON.stringify(buildSupervisorView(data, TODAY))).not.toContain(c.name);
   });
 
+  it('never lists a Good Behaviour Bond, whatever its casing, in recent outcomes or restrictions', () => {
+    const data = readAll(makePort({ tabs: tabs() }));
+    const c = data.cases.find((x) => x.caseId === 'TC-006')!;
+    c.status = 'Complete';
+    c.outcome = ' good behaviour BOND ';
+    const view = buildSupervisorView(data, TODAY);
+    expect(view.recentOutcomes.map((o) => o.name)).not.toContain(c.name);
+    expect(view.restrictions.map((r) => r.name)).not.toContain(c.name);
+    expect(JSON.stringify(view)).not.toContain(c.name);
+  });
+
   it('shows a life ban whether or not the case is marked Complete', () => {
     const data = readAll(makePort({ tabs: tabs() }));
     const c = data.cases.find((x) => x.caseId === 'TC-002')!;

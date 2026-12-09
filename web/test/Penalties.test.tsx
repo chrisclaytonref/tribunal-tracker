@@ -174,6 +174,15 @@ describe('Penalties', () => {
     expect(screen.getByText('Sam Example')).toBeTruthy();
   });
 
+  it('says nothing matches when a kind or search leaves no rows', async () => {
+    load();
+    render(<Penalties />);
+    await screen.findByText('Sam Example');
+    fireEvent.input(screen.getByLabelText('Search penalties'), { target: { value: 'zzzz nobody' } });
+    expect(screen.getByText('No penalties match.')).toBeTruthy();
+    expect(screen.queryByText('No penalties active on these dates.')).toBeNull();
+  });
+
   it('search filters by name, team or case ID', async () => {
     load();
     render(<Penalties />);

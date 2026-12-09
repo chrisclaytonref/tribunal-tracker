@@ -138,6 +138,24 @@ describe('Penalty Ends and Senior Teams', () => {
     expect('broken night fc' in seniorNights).toBe(false);
   });
 
+  it('merges nights from duplicate Senior Teams rows, in Sun to Thu order', () => {
+    const t = defaultTabs();
+    t['Senior Teams'] = [['Team', 'Nights'], ['X Team', 'Mon'], [' x team', 'Wed'], ['Y Team', 'Thu'], ['y team', 'Sun, Thu']];
+    const { seniorNights } = readAll(makePort({ tabs: t }));
+    expect(seniorNights['x team']).toEqual(['Mon', 'Wed']);
+    expect(seniorNights['y team']).toEqual(['Sun', 'Thu']);
+  });
+
+  it('reads penaltyEnds as null when the header is not set up', () => {
+    const t = defaultTabs();
+    const rowIdx = t['Tribunal Cases']!.findIndex((r) => r[TC.caseId] === 'TC-006');
+    t['Tribunal Cases']![rowIdx][TC.penaltyEnds] = { date: '2027-06-30' };
+    t['Tribunal Cases']![TC.HEADER_ROW - 1][TC.penaltyEnds] = null;
+    const d = readAll(makePort({ tabs: t }));
+    expect(d.penaltyEndsReady).toBe(false);
+    for (const c of d.cases) expect(c.penaltyEnds).toBeNull();
+  });
+
   it('missing Senior Teams tab gives an empty map', () => {
     // makePort spreads overrides over the defaults, so an explicit undefined stands for an absent tab.
     expect(readAll(makePort({ tabs: { 'Senior Teams': undefined } })).seniorNights).toEqual({});

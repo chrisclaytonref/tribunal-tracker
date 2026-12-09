@@ -189,7 +189,7 @@ button.danger:hover:not(:disabled) { border-color: var(--error-line); }
 .tag.red { border-color: var(--error-line); background: var(--error-bg); color: var(--error-text); }
 @media (max-width: 700px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
 
-/* Archive, Suspensions, Users */
+/* Active penalties, Users */
 .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
 .head h1 { margin: 0; }
 .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }

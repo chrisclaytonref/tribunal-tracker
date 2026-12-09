@@ -12,7 +12,14 @@ export function buildPenalties(d: SheetData, today: string): PenaltyDTO[] {
 
   const dismissed = new Set(d.cases.filter((c) => outcomeIs(c.outcome, 'Charges Dismissed')).map((c) => c.caseId));
   for (const s of d.suspensions) {
-    if (s.caseId && dismissed.has(s.caseId)) continue;
+    if (s.caseId && dismissed.has(s.caseId)) {
+      out.push({
+        kind: 'suspension', name: s.name, team: s.team, division: s.division, charge: s.charge,
+        from: null, until: null, status: 'Case dismissed: remove this suspension',
+        needsDetails: true, caseId: s.caseId, row: s.row,
+      });
+      continue;
+    }
     const calc = computeSuspension(s, today);
     const incomplete = calc.state === 'incomplete';
     out.push({

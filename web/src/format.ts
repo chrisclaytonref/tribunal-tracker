@@ -27,7 +27,7 @@ export function formatMelbourneDate(timestamp: string): string {
 const FIELD_LABELS: Record<string, string> = {
   ban: 'Venue ban', status: 'Status', hearingDate: 'Hearing date', outcome: 'Outcome', notes: 'Notes',
   weeks: 'Penalty (weeks)', backdatedTo: 'Backdated to', charge: 'Charge', playerNumber: 'Player number',
-  division: 'Division', name: 'Name', role: 'Role', team: 'Team', caseId: 'Case ID',
+  division: 'Division', name: 'Name', role: 'Role', team: 'Team', caseId: 'Case ID', penaltyEnds: 'Penalty ends',
 };
 export function fieldLabel(field: string): string {
   return FIELD_LABELS[field] ?? field;

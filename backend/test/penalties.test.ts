@@ -92,10 +92,16 @@ describe('buildPenalties', () => {
     expect(byCase(list, 'TC-001').find((x) => x.kind === 'bond')).toMatchObject({ from: null, needsDetails: true, status: 'Bond until 30 Jun 2027' });
   });
 
-  it('a suspension linked to a Charges Dismissed case is not listed', () => {
+  it('a suspension linked to a Charges Dismissed case is listed as needing removal', () => {
     const d = load();
     d.cases.find((x) => x.caseId === 'TC-003')!.outcome = ' Charges dismissed';
-    expect(byCase(buildPenalties(d, TODAY), 'TC-003')).toEqual([]);
+    const rows = byCase(buildPenalties(d, TODAY), 'TC-003');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      kind: 'suspension', needsDetails: true, from: null, until: null,
+      status: 'Case dismissed: remove this suspension',
+    });
+    expect(rows[0].row).not.toBeNull();
   });
 
   it('good behaviour bond uses the penalty end date', () => {

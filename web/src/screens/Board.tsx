@@ -20,7 +20,7 @@ function Card({ card, today }: { card: CardDTO; today: string }) {
         <i class="ban">
           <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false">
             <circle cx="8" cy="8" r="7" fill="currentColor" />
-            <rect x="4" y="7" width="8" height="2" fill="#fff" />
+            <rect x="4" y="7" width="8" height="2" fill="var(--panel)" />
           </svg>
           Venue ban
         </i>

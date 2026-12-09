@@ -118,7 +118,7 @@ export function saveCase(port: SheetPort, user: UserRecord, req: SaveCaseRequest
 
   // Penalty Ends (column O): only a Good Behaviour Bond keeps an end date.
   const isBond = ch.outcome.trim().toLowerCase() === 'good behaviour bond';
-  const penaltyTarget = isBond ? (ch.penaltyEnds ?? cur.penaltyEnds ?? null) : null;
+  const penaltyTarget = isBond ? (ch.penaltyEnds === undefined ? (cur.penaltyEnds ?? null) : ch.penaltyEnds) : null;
   const penaltyChanged = !same(penaltyTarget, cur.penaltyEnds);
 
   // 3 and 4. Every check happens before the first write.

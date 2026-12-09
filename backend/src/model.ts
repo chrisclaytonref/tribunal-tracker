@@ -63,7 +63,7 @@ function readSuspensions(port: SheetPort): SuspensionRecord[] {
     });
 }
 
-function readCases(port: SheetPort, guide: OffenceRule[]): CaseRecord[] {
+function readCases(port: SheetPort, guide: OffenceRule[], penaltyEndsReady: boolean): CaseRecord[] {
   const forms = new Map<string, Cell[]>();
   for (const r of rowsFrom(port.readValues('Form responses'), FR.FIRST_ROW)) {
     const id = str(r.cells[FR.submissionId]);
@@ -94,7 +94,7 @@ function readCases(port: SheetPort, guide: OffenceRule[]): CaseRecord[] {
         ban: isTrue(c[TC.ban]), status: str(c[TC.status]),
         hearingDate: cellToIso(c[TC.hearing] ?? null),
         outcome: str(c[TC.outcome]), notes: str(c[TC.notes]),
-        penaltyEnds: cellToIso(c[TC.penaltyEnds] ?? null),
+        penaltyEnds: penaltyEndsReady ? cellToIso(c[TC.penaltyEnds] ?? null) : null,
       };
     });
 }
@@ -124,8 +124,9 @@ function readSeniorNights(port: SheetPort): Record<string, Night[]> {
   for (const r of rowsFrom(port.readValues('Senior Teams'), ST.FIRST_ROW)) {
     const team = str(r.cells[ST.team]).toLowerCase();
     const nights = parseNights(str(r.cells[ST.nights]));
-    if (team && nights.length) out[team] = nights;
+    if (team && nights.length) out[team] = [...(out[team] ?? []), ...nights];
   }
+  for (const k of Object.keys(out)) out[k] = SENIOR_NIGHTS.filter((n) => out[k].includes(n));
   return out;
 }
 
@@ -136,8 +137,9 @@ export function readAll(port: SheetPort): SheetData {
     const d = str(r.cells[DIV.division]);
     if (d) divisions[d] = str(r.cells[DIV.calendar]);
   }
-  return { cases: readCases(port, guide), suspensions: readSuspensions(port), guide, divisions, users: readUsers(port), freeSlotRows: readFreeSlotRows(port),
+  const penaltyEndsReady = str((port.readValues('Tribunal Cases')[TC.HEADER_ROW - 1] ?? [])[TC.penaltyEnds]).toLowerCase() === 'penalty ends';
+  return { cases: readCases(port, guide, penaltyEndsReady), suspensions: readSuspensions(port), guide, divisions, users: readUsers(port), freeSlotRows: readFreeSlotRows(port),
     seniorNights: readSeniorNights(port),
-    penaltyEndsReady: str((port.readValues('Tribunal Cases')[TC.HEADER_ROW - 1] ?? [])[TC.penaltyEnds]).toLowerCase() === 'penalty ends',
+    penaltyEndsReady,
   };
 }

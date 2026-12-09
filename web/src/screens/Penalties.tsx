@@ -156,7 +156,7 @@ export function Penalties() {
       )}
       <div class="tablewrap">
         {table(active)}
-        {active.length === 0 && <p class="loading">No penalties active on these dates.</p>}
+        {active.length === 0 && <p class="loading">{kind !== 'all' || q.trim() !== '' ? 'No penalties match.' : 'No penalties active on these dates.'}</p>}
       </div>
       <PastCases cases={data.pastCases} />
     </>
