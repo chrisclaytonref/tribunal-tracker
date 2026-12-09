@@ -77,6 +77,24 @@ The suspension tables have room for rows 6 to 45. To add more:
 1. Run `npm run push`.
 2. In Apps Script click `Deploy` -> `Manage deployments`, click the pencil (`Edit`), set `Version` to `New version`, and click `Deploy`. The web app URL stays the same.
 
+## 9. Add the Penalty Ends column
+
+The Active penalties screen shows when a good behaviour bond ends. That date is stored in `Tribunal Cases` column O.
+
+1. In `Tribunal Cases`, click the header cell O5 and type `Penalty Ends` exactly as written, in row 5.
+2. Leave everything else in column O empty. The app fills it in rows 6 and down. Do not put formulas or notes in this column.
+3. The app refuses to save a bond end date until this header is there, and shows an error instead.
+
+## 10. Add the Senior Teams tab
+
+The supervisor view groups senior (Sun-Thu) suspensions by the night the team plays.
+
+1. Add a tab named exactly `Senior Teams`.
+2. In row 1 put the headers `Team` and `Nights`.
+3. From row 2, list one senior team per row. Under `Nights` write the nights as `Sun`, `Mon`, `Tue`, `Wed`, `Thu`, separated by commas, for example `Mon, Wed`. Full names such as `Monday` also work.
+4. Refill this tab at the start of each season, because teams and nights change.
+5. A senior team that is not listed shows under every Sun-Thu night, marked `Night not recorded`.
+
 ## Before going live: test on a copy
 
 Never test against the live sheet. Use a copy.
@@ -89,3 +107,5 @@ Never test against the live sheet. Use a copy.
 6. Type `=1+1` into Notes in the app and confirm the sheet shows the text `=1+1`, not 2. (The app stores every text value with a leading apostrophe so Sheets keeps it as plain text.)
 7. Confirm cells with dropdown validation (Status, Outcome, Charge, Division) accept values saved by the app without a red validation warning.
 8. Open a case page, type something in Notes, leave the tab open for more than an hour, then press Save. The save should go through without losing what you typed (you may briefly see a Google sign-in prompt).
+9. Check that `Tribunal Cases` O5 says `Penalty Ends` and nothing else is in column O. On a case page, record a good behaviour bond with an end date and confirm the date appears in column O and on the Active penalties screen.
+10. Check that the `Senior Teams` tab has `Team` and `Nights` headers and this season's teams. Sign in as a Supervisor, pick a night, and confirm a listed team appears on its night and an unlisted senior team shows `Night not recorded`.
