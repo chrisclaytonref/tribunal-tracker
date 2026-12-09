@@ -144,17 +144,16 @@ export function saveCase(port: SheetPort, user: UserRecord, req: SaveCaseRequest
     throw new ApiError('confirm_needed', `This will remove ${linked!.name}'s suspension. Continue?`);
   }
 
-  if (penaltyChanged && penaltyTarget !== null) {
-    if (!d.penaltyEndsReady) throw new ApiError('validation', "The Penalty Ends column isn't set up on the sheet. See SETUP.md.");
+  if (penaltyChanged && !d.penaltyEndsReady) {
+    throw new ApiError('validation', "The Penalty Ends column isn't set up on the sheet. See SETUP.md.");
+  }
+  if (isBond && penaltyTarget !== null
+    && (penaltyChanged || !same(ch.hearingDate, cur.hearingDate) || !same(ch.outcome, cur.outcome))) {
     const start = ch.hearingDate ?? c.received;
     if (start && penaltyTarget <= start) {
       throw new ApiError('validation', `The bond must end after the ${ch.hearingDate ? 'hearing' : 'received'} date.`);
     }
   }
-  if (penaltyChanged && penaltyTarget === null && !d.penaltyEndsReady) {
-    throw new ApiError('validation', "The Penalty Ends column isn't set up on the sheet. See SETUP.md.");
-  }
-
   // 5. Case row.
   for (const { field, col } of CASE_FIELDS) {
     if (same(cur[field], ch[field])) continue;

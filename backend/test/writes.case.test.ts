@@ -285,6 +285,21 @@ describe('saveCase', () => {
       expect(() => saveCase(p, user, req(p, 'TC-002', { notes: 'just notes' }))).not.toThrow();
     });
 
+    it('rejects moving the hearing date to on or after an unchanged bond end', () => {
+      const p = withBond('2027-06-30');
+      const e = err(() => saveCase(p, user, req(p, 'TC-003', { hearingDate: '2027-07-01' })));
+      expect(e.code).toBe('validation');
+      expect(e.message).toBe('The bond must end after the hearing date.');
+      expect(p.writes).toEqual([]);
+    });
+
+    it('rejects a Penalty Ends value that is not an ISO date', () => {
+      const p = mk();
+      const e = err(() => saveCase(p, user, req(p, 'TC-002', { outcome: BOND, hearingDate: '2026-12-10', penaltyEnds: '30/06/2027' })));
+      expect(e.code).toBe('validation');
+      expect(p.writes).toEqual([]);
+    });
+
     it('treats a missing penaltyEnds in changes as no change', () => {
       const p = withBond('2027-06-30');
       const r = req(p, 'TC-003', { notes: 'n' });
