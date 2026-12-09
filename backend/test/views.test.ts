@@ -32,8 +32,18 @@ describe('buildBoard', () => {
     expect(card(b, 'TC-002')).toMatchObject({ column: 'Notice issued', tags: ['No hearing date'] });
     expect(card(b, 'TC-003')).toMatchObject({ column: 'Hearing set', tags: [], hearingDate: '2026-12-10' });
     expect(card(b, 'TC-004')?.column).toBe('Delayed');
-    expect(card(b, 'TC-005')).toMatchObject({ column: 'Escalated', tags: ['Venue ban', 'BV'] });
+    expect(card(b, 'TC-005')).toMatchObject({ column: 'Escalated', tags: ['BV'], ban: true });
     expect(card(b, 'TC-001')?.tags).toContain('U18');
+  });
+
+  it('keeps Escalated for BV/BA only; a ticked ban elsewhere stays in its column', () => {
+    const t = defaultTabs();
+    t['Tribunal Cases']![TC.FIRST_ROW - 1 + 2][TC.ban] = true; // TC-003, Hearing Date Set
+    const b = buildBoard(data(t), TODAY);
+    const esc = b.columns.find((c) => c.column === 'Escalated')!.cards.map((c) => c.caseId);
+    expect(esc).toEqual(['TC-005']);
+    expect(card(b, 'TC-003')).toMatchObject({ column: 'Hearing set', ban: true });
+    expect(card(b, 'TC-002')?.ban).toBe(false);
   });
 
   it('gives each card its received date, for its age', () => {

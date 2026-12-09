@@ -39,7 +39,7 @@ export interface UserRecord { row: number; email: string; name: string; role: Ro
 export type BoardColumn = 'New report' | 'Notice issued' | 'Info requested' | 'Hearing set' | 'Delayed' | 'Escalated';
 
 export interface CardDTO {
-  caseId: string; name: string; role: string; teamDivision: string; hearingDate: string | null; tags: string[];
+  caseId: string; name: string; role: string; teamDivision: string; hearingDate: string | null; tags: string[]; ban: boolean;
   received: string | null;
 }
 

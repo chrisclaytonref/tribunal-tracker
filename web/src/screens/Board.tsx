@@ -16,7 +16,16 @@ function Card({ card, today }: { card: CardDTO; today: string }) {
       <i>{card.role} · {card.teamDivision}</i>
       {card.hearingDate && <i>Hearing {formatDate(card.hearingDate)}</i>}
       {age !== null && age >= 0 && <i class={age > 28 ? 'age old' : 'age'}>{age === 0 ? 'Came in today' : `${plural(age, 'day')} old`}</i>}
-      {card.tags.map((t) => <span class={t === 'Venue ban' ? 'tag red' : 'tag'}>{t}</span>)}
+      {card.ban && (
+        <i class="ban">
+          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false">
+            <circle cx="8" cy="8" r="7" fill="currentColor" />
+            <rect x="4" y="7" width="8" height="2" fill="#fff" />
+          </svg>
+          Venue ban
+        </i>
+      )}
+      {card.tags.map((t) => <span class="tag">{t}</span>)}
     </div>
   );
 }

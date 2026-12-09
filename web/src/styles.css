@@ -183,6 +183,8 @@ button.danger:hover:not(:disabled) { border-color: var(--error-line); }
 .c b { font-weight: 600; }
 .c:hover, .c:focus-visible { border-color: var(--accent); box-shadow: 0 1px 2px var(--shadow); outline: none; }
 .c i { display: block; font-style: normal; color: var(--faint); font-size: 12px; margin-top: 2px; }
+.c i.ban { display: flex; align-items: center; gap: 5px; color: var(--error-text); font-weight: 600; }
+.c i.ban svg { flex: none; }
 .tag { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--warn-line); background: var(--warn-bg); color: var(--warn-text); margin: 6px 4px 0 0; }
 .tag.red { border-color: var(--error-line); background: var(--error-bg); color: var(--error-text); }
 @media (max-width: 700px) { .kpis { grid-template-columns: repeat(2, 1fr); } }

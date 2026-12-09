@@ -37,7 +37,7 @@ function detail(over: Partial<CaseDetailDTO['record']> = {}, extra: Partial<Case
     ],
     lists: {
       status: ['New', 'Notice Issued', 'Hearing Date Set', 'Complete'],
-      outcome: ['', 'Suspension', 'Charges Dismissed'],
+      outcome: ['', 'Suspension', 'Good Behaviour Bond', 'Warning', 'Charges Dismissed'],
       role: ['Player'], division: ['', 'Div 1', 'Div 2'], charge: ['Threatening', 'Offensive language'],
     },
     ...extra,
@@ -46,7 +46,7 @@ function detail(over: Partial<CaseDetailDTO['record']> = {}, extra: Partial<Case
 
 const LOADED_BASE: CaseEditable = {
   ban: true, status: 'Hearing Date Set', hearingDate: '2026-12-14', outcome: '', notes: 'Notice emailed.',
-  weeks: null, backdatedTo: null, charge: '', playerNumber: '', division: '',
+  weeks: null, backdatedTo: null, charge: '', playerNumber: '', division: '', penaltyEnds: null,
 };
 
 async function open(d = detail()) {
@@ -98,6 +98,43 @@ describe('CasePage', () => {
     expect(typeof req.submissionId).toBe('string');
     expect(req.base).toEqual(LOADED_BASE);
     expect(req.changes).toMatchObject({ notes: 'Changed', status: 'Notice Issued', division: '' });
+  });
+
+  it('shows a Bond ends date for a bond outcome and sends it', async () => {
+    await open();
+    expect(screen.queryByLabelText('Bond ends')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Outcome'), { target: { value: 'Good Behaviour Bond' } });
+    const input = screen.getByLabelText('Bond ends') as HTMLInputElement;
+    expect(input.type).toBe('date');
+    expect(screen.getByText('The bond is active from the hearing date until this date.')).toBeTruthy();
+    expect(screen.getByText('Next: set when the bond ends')).toBeTruthy();
+    expect(Array.from(document.querySelectorAll('.steps div')).map((d) => d.textContent).pop()).toBe('Outcome');
+    callMock.mockResolvedValueOnce(detail({ outcome: 'Good Behaviour Bond', penaltyEnds: '2027-06-30' }));
+    fireEvent.input(input, { target: { value: '2027-06-30' } });
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(callMock).toHaveBeenCalledTimes(2));
+    const req = callMock.mock.calls[1][1];
+    expect(req.changes.penaltyEnds).toBe('2027-06-30');
+    expect(req.base.penaltyEnds).toBeNull();
+  });
+
+  it('ends the progress steps with Bond for a bond case', async () => {
+    await open(detail({ outcome: 'Good Behaviour Bond', penaltyEnds: '2027-06-30' }));
+    expect(Array.from(document.querySelectorAll('.steps div')).map((d) => d.textContent))
+      .toEqual(['Report received', 'Notice issued', 'Hearing set', 'Outcome', 'Bond']);
+    expect((screen.getByLabelText('Bond ends') as HTMLInputElement).value).toBe('2027-06-30');
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+  });
+
+  it('sends penaltyEnds null when the outcome is switched away from a bond', async () => {
+    await open(detail({ outcome: 'Good Behaviour Bond', penaltyEnds: '2027-06-30' }));
+    callMock.mockResolvedValueOnce(detail({ outcome: 'Warning' }));
+    fireEvent.change(screen.getByLabelText('Outcome'), { target: { value: 'Warning' } });
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(callMock).toHaveBeenCalledTimes(2));
+    const req = callMock.mock.calls[1][1];
+    expect(req.changes.penaltyEnds).toBeNull();
+    expect(req.base.penaltyEnds).toBe('2027-06-30');
   });
 
   it('builds base from the linked suspension when there is one', async () => {

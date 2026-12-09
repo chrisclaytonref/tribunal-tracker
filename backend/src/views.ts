@@ -32,11 +32,10 @@ const isComplete = (c: CaseRecord): boolean => c.status === 'Complete';
 
 function toCard(c: CaseRecord, column: BoardColumn, statusTag?: string): CardDTO {
   const tags: string[] = [];
-  if (c.ban) tags.push('Venue ban');
   if (statusTag) tags.push(statusTag);
   if (NEEDS_DATE.has(column) && !c.hearingDate) tags.push('No hearing date');
   if (c.under18) tags.push('U18');
-  return { caseId: c.caseId, name: c.name, role: c.role, teamDivision: teamDivision(c), hearingDate: c.hearingDate, tags, received: c.received };
+  return { caseId: c.caseId, name: c.name, role: c.role, teamDivision: teamDivision(c), hearingDate: c.hearingDate, tags, ban: c.ban, received: c.received };
 }
 
 export function buildSuspensions(d: SheetData, today: string): SuspensionDTO[] {

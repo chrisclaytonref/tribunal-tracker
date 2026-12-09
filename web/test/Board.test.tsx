@@ -17,7 +17,7 @@ function board(freeSlots: number): BoardDTO {
     columns: COLS.map((column) => ({
       column,
       cards: column === 'Hearing set'
-        ? [{ caseId: 'TC-026', name: 'Alex Example', role: 'Player', teamDivision: 'Rockets / Senior', hearingDate: '2026-12-14', tags: ['Venue ban'], received: '2026-11-24' }]
+        ? [{ caseId: 'TC-026', name: 'Alex Example', role: 'Player', teamDivision: 'Rockets / Senior', hearingDate: '2026-12-14', tags: [], ban: true, received: '2026-11-24' }]
         : [],
     })),
     freeSlots,
@@ -27,7 +27,7 @@ function board(freeSlots: number): BoardDTO {
 describe('Board', () => {
   beforeEach(() => { cleanup(); callMock.mockReset(); window.location.hash = ''; });
 
-  it('shows Loading… then six columns in order, tiles and a Venue ban tag', async () => {
+  it('shows Loading… then six columns in order, tiles and a Venue ban line', async () => {
     callMock.mockResolvedValue(board(10));
     render(<Board />);
     expect(screen.getByText('Loading…')).toBeTruthy();
@@ -38,7 +38,10 @@ describe('Board', () => {
     expect(screen.getByText('Hearings this week')).toBeTruthy();
     expect(screen.getByText('Serving suspensions')).toBeTruthy();
     expect(screen.getByText('Venue bans in force')).toBeTruthy();
-    expect(screen.getByText('Venue ban').className).toContain('red');
+    const ban = screen.getByText('Venue ban').closest('.ban')!;
+    expect(ban).toBeTruthy();
+    expect(ban.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(Array.from(document.querySelectorAll('.tag')).some((t) => t.textContent === 'Venue ban')).toBe(false);
     expect(screen.getByText(/14 Dec 2026/)).toBeTruthy();
   });
 
@@ -79,7 +82,7 @@ describe('Board', () => {
 
   it('filters cards by name, case or team', async () => {
     const b = board(10);
-    b.columns[0].cards.push({ caseId: 'TC-030', name: 'Blair Other', role: 'Coach', teamDivision: 'Hawks · 2', hearingDate: null, tags: [], received: null });
+    b.columns[0].cards.push({ caseId: 'TC-030', name: 'Blair Other', role: 'Coach', teamDivision: 'Hawks · 2', hearingDate: null, tags: [], ban: false, received: null });
     callMock.mockResolvedValue(b);
     render(<Board />);
     await screen.findByText(/TC-026/);
