@@ -90,6 +90,7 @@ describe('buildPastCases', () => {
   it('lists every case, newest received first then by case ID', () => {
     const a = buildPastCases(data());
     expect(a.map((r) => r.caseId)).toEqual(['TC-002', 'TC-006', 'TC-005', 'TC-004', 'TC-003', 'TC-001']);
+    expect(a.find((r) => r.caseId === 'TC-001')!.teamDivision).toBe('Northside Hawks U16 · Section 1');
     expect(a.find((r) => r.caseId === 'TC-006')).toMatchObject({ status: 'Complete', outcome: 'Life Ban', hearingDate: '2026-11-26' });
   });
 });

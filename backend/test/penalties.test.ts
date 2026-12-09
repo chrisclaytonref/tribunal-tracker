@@ -33,6 +33,8 @@ describe('activeBetween', () => {
       expect(activeBetween(p, '2026-06-30', '2026-04-01')).toBe(activeBetween(p, '2026-04-01', '2026-06-30'));
     }
     expect(activeBetween(pen({}), '2026-08-01', '2026-07-01')).toBe(false);
+    expect(activeBetween(pen({}), '2026-05-01', '2026-03-01')).toBe(true);
+    expect(activeBetween(pen({}), '2026-07-15', '2026-06-01')).toBe(true);
   });
 });
 
@@ -63,13 +65,37 @@ describe('buildPenalties', () => {
     expect(p.charge).toBe('Cheating');
   });
 
-  it('interim venue ban runs from received to today', () => {
+  it('interim venue ban is dated today', () => {
     const d = load();
     expect(byCase(buildPenalties(d, TODAY), 'TC-005')[0]).toMatchObject({
-      kind: 'venue_ban', from: '2026-11-15', until: TODAY, status: 'Interim: until the hearing', division: 'Section 1',
+      kind: 'venue_ban', from: TODAY, until: TODAY, status: 'Interim: until the hearing', division: 'Section 1',
     });
     d.cases.find((c) => c.caseId === 'TC-005')!.hearingDate = '2026-12-14';
     expect(byCase(buildPenalties(d, TODAY), 'TC-005')[0].status).toBe('Interim: until the hearing on 14 Dec 2026');
+  });
+
+  it('interim venue ban only matches ranges that include today', () => {
+    const p = byCase(buildPenalties(load(), TODAY), 'TC-005')[0];
+    expect(p).toMatchObject({ from: TODAY, until: TODAY });
+    expect(activeBetween(p, '2026-11-20', '2026-11-30')).toBe(false);
+    expect(activeBetween(p, '2026-12-01', '2026-12-31')).toBe(true);
+  });
+
+  it('never invents a start date for a life ban or bond', () => {
+    const d = load();
+    const life = d.cases.find((x) => x.caseId === 'TC-006')!;
+    life.hearingDate = null; life.received = null;
+    const bond = d.cases.find((x) => x.caseId === 'TC-001')!;
+    bond.outcome = 'Good Behaviour Bond'; bond.penaltyEnds = '2027-06-30'; bond.received = null; bond.hearingDate = null;
+    const list = buildPenalties(d, TODAY);
+    expect(byCase(list, 'TC-006')[0]).toMatchObject({ kind: 'life_ban', from: null, needsDetails: true, status: 'Life ban' });
+    expect(byCase(list, 'TC-001').find((x) => x.kind === 'bond')).toMatchObject({ from: null, needsDetails: true, status: 'Bond until 30 Jun 2027' });
+  });
+
+  it('a suspension linked to a Charges Dismissed case is not listed', () => {
+    const d = load();
+    d.cases.find((x) => x.caseId === 'TC-003')!.outcome = ' Charges dismissed';
+    expect(byCase(buildPenalties(d, TODAY), 'TC-003')).toEqual([]);
   });
 
   it('good behaviour bond uses the penalty end date', () => {

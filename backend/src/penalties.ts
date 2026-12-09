@@ -10,7 +10,9 @@ const outcomeIs = (outcome: string, wanted: string): boolean => outcome.trim().t
 export function buildPenalties(d: SheetData, today: string): PenaltyDTO[] {
   const out: PenaltyDTO[] = [];
 
+  const dismissed = new Set(d.cases.filter((c) => outcomeIs(c.outcome, 'Charges Dismissed')).map((c) => c.caseId));
   for (const s of d.suspensions) {
+    if (s.caseId && dismissed.has(s.caseId)) continue;
     const calc = computeSuspension(s, today);
     const incomplete = calc.state === 'incomplete';
     out.push({
@@ -28,17 +30,17 @@ export function buildPenalties(d: SheetData, today: string): PenaltyDTO[] {
       caseId: c.caseId, row: null, needsDetails: false,
     };
     if (outcomeIs(c.outcome, 'Life Ban')) {
-      out.push({ ...base, kind: 'life_ban', from: c.hearingDate ?? c.received ?? today, until: null, status: 'Life ban' });
+      out.push({ ...base, kind: 'life_ban', from: c.hearingDate ?? c.received, until: null, status: 'Life ban', needsDetails: !(c.hearingDate ?? c.received) });
     } else if (outcomeIs(c.outcome, 'Good Behaviour Bond')) {
-      const from = c.hearingDate ?? c.received ?? today;
+      const from = c.hearingDate ?? c.received;
       if (c.penaltyEnds) {
-        out.push({ ...base, kind: 'bond', from, until: c.penaltyEnds, status: `Bond until ${formatLongDate(c.penaltyEnds)}` });
+        out.push({ ...base, kind: 'bond', from, until: c.penaltyEnds, status: `Bond until ${formatLongDate(c.penaltyEnds)}`, needsDetails: from === null });
       } else {
         out.push({ ...base, kind: 'bond', from, until: null, status: 'Bond, end date missing', needsDetails: true });
       }
     } else if (c.ban && c.status !== 'Complete') {
       out.push({
-        ...base, kind: 'venue_ban', from: c.received ?? today, until: today,
+        ...base, kind: 'venue_ban', from: today, until: today,
         status: c.hearingDate ? `Interim: until the hearing on ${formatLongDate(c.hearingDate)}` : 'Interim: until the hearing',
       });
     }

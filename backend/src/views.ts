@@ -27,7 +27,7 @@ const NEEDS_DATE = new Set<BoardColumn>(['Notice issued', 'Info requested', 'Hea
 /** A case's section is often just a number ("1"); show it as "Section 1". */
 export const sectionLabel = (s: string): string => (/^\d+$/.test(s.trim()) ? `Section ${s.trim()}` : s);
 
-export const teamDivision = (c: CaseRecord): string => [c.team, c.section].filter(Boolean).join(' · ');
+export const teamDivision = (c: CaseRecord): string => [c.team, c.section ? sectionLabel(c.section) : ''].filter(Boolean).join(' · ');
 const isComplete = (c: CaseRecord): boolean => c.status === 'Complete';
 
 function toCard(c: CaseRecord, column: BoardColumn, statusTag?: string): CardDTO {
