@@ -41,6 +41,7 @@ function editableOf(d: SheetData, c: CaseRecord): CaseEditable {
     ban: c.ban, status: c.status, hearingDate: c.hearingDate, outcome: c.outcome, notes: c.notes,
     weeks: s?.weeks ?? null, backdatedTo: s?.backdatedTo ?? null,
     charge: s?.charge ?? '', playerNumber: s?.playerNumber ?? '', division: s?.division ?? '',
+    penaltyEnds: c.penaltyEnds,
   };
 }
 
@@ -78,6 +79,7 @@ function checkShape(ch: CaseEditable): void {
     || typeof ch.notes !== 'string' || typeof ch.charge !== 'string' || typeof ch.playerNumber !== 'string'
     || (ch.division !== undefined && typeof ch.division !== 'string')
     || (ch.hearingDate !== null && !(typeof ch.hearingDate === 'string' && ISO.test(ch.hearingDate)))
+    || (ch.penaltyEnds != null && !(typeof ch.penaltyEnds === 'string' && ISO.test(ch.penaltyEnds)))
     || (ch.backdatedTo !== null && !(typeof ch.backdatedTo === 'string' && ISO.test(ch.backdatedTo)))
     || (ch.weeks !== null && !(Number.isInteger(ch.weeks) && ch.weeks >= 0));
   if (bad) throw new ApiError('validation', 'Some of the values are not valid. Check them and try again.');
@@ -95,7 +97,8 @@ export function saveCase(port: SheetPort, user: UserRecord, req: SaveCaseRequest
   const stale = !base
     || cur.ban !== base.ban
     || (['status', 'hearingDate', 'outcome', 'notes', 'weeks', 'backdatedTo', 'charge', 'playerNumber', 'division'] as const)
-      .some((f) => !same(cur[f], base[f]));
+      .some((f) => !same(cur[f], base[f]))
+    || (base.penaltyEnds !== undefined && !same(cur.penaltyEnds, base.penaltyEnds));
   if (stale) throw new ApiError('conflict', 'Someone else updated this case. Reload to see their changes.');
 
   const ch = req.changes;
@@ -112,6 +115,11 @@ export function saveCase(port: SheetPort, user: UserRecord, req: SaveCaseRequest
   const badCharge = !ch.charge || !lists.charge.includes(ch.charge);
   // A changed status or outcome must come from the sheet's list; blank clears it. Unchanged values are left alone.
   const offList = (f: 'status' | 'outcome') => !same(ch[f], cur[f]) && ch[f] !== '' && !lists[f].includes(ch[f]);
+
+  // Penalty Ends (column O): only a Good Behaviour Bond keeps an end date.
+  const isBond = ch.outcome.trim().toLowerCase() === 'good behaviour bond';
+  const penaltyTarget = isBond ? (ch.penaltyEnds ?? cur.penaltyEnds ?? null) : null;
+  const penaltyChanged = !same(penaltyTarget, cur.penaltyEnds);
 
   // 3 and 4. Every check happens before the first write.
   if (offList('status')) throw new ApiError('validation', 'Choose a status from the list.');
@@ -136,11 +144,27 @@ export function saveCase(port: SheetPort, user: UserRecord, req: SaveCaseRequest
     throw new ApiError('confirm_needed', `This will remove ${linked!.name}'s suspension. Continue?`);
   }
 
+  if (penaltyChanged && penaltyTarget !== null) {
+    if (!d.penaltyEndsReady) throw new ApiError('validation', "The Penalty Ends column isn't set up on the sheet. See SETUP.md.");
+    const start = ch.hearingDate ?? c.received;
+    if (start && penaltyTarget <= start) {
+      throw new ApiError('validation', `The bond must end after the ${ch.hearingDate ? 'hearing' : 'received'} date.`);
+    }
+  }
+  if (penaltyChanged && penaltyTarget === null && !d.penaltyEndsReady) {
+    throw new ApiError('validation', "The Penalty Ends column isn't set up on the sheet. See SETUP.md.");
+  }
+
   // 5. Case row.
   for (const { field, col } of CASE_FIELDS) {
     if (same(cur[field], ch[field])) continue;
     port.writeCells('Tribunal Cases', c.row, col, [[fieldCell(field, ch[field])]]);
     appendLog(port, user, c.caseId, 'Tribunal Cases', field, cur[field], ch[field]);
+  }
+
+  if (penaltyChanged) {
+    port.writeCells('Tribunal Cases', c.row, TC.penaltyEnds + 1, [[dateCell(penaltyTarget)]]);
+    appendLog(port, user, c.caseId, 'Tribunal Cases', 'penaltyEnds', cur.penaltyEnds, penaltyTarget);
   }
 
   // 6. Linked suspension row.

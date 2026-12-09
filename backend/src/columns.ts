@@ -47,7 +47,7 @@ export const LOG = {
 // Writable columns, 1-based.
 export const WRITABLE: Record<TabName, number[]> = {
   'Form responses': [],
-  'Tribunal Cases': [8, 9, 10, 11, 14],
+  'Tribunal Cases': [8, 9, 10, 11, 14, 15],
   'All Suspensions': [2, 3, 4, 5, 6, 9, 10, 11, 12, 21],
   'Offence Guide': [],
   'Divisions': [],

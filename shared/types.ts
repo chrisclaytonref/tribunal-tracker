@@ -102,6 +102,8 @@ export interface SupervisorDTO { restrictions: RestrictionDTO[]; recentOutcomes:
 export interface CaseEditable {
   ban: boolean; status: string; hearingDate: string | null; outcome: string; notes: string;
   weeks: number | null; backdatedTo: string | null; charge: string; playerNumber: string; division?: string;
+  /** End of a Good Behaviour Bond. Undefined from an older client means no change. */
+  penaltyEnds?: string | null;
 }
 export interface SaveCaseRequest {
   caseId: string; submissionId: string; base: CaseEditable; changes: CaseEditable;

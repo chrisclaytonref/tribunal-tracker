@@ -12,7 +12,7 @@ import type { TabName } from '../src/columns';
 const user: UserRecord = { row: 3, email: USER_EMAILS.tribunal, name: 'Tom Tribunal', role: 'Tribunal', active: true };
 const LISTS = {
   'Tribunal Cases!I6': ['Notice Issued', 'Hearing Date Set', 'Complete'],
-  'Tribunal Cases!K6': ['Suspension', 'Time Served', 'Charges Dismissed'],
+  'Tribunal Cases!K6': ['Suspension', 'Time Served', 'Charges Dismissed', 'Good Behaviour Bond'],
   'All Suspensions!D6': ['Player', 'Coach'],
   'All Suspensions!F6': ['Boys U16', 'Girls U14'],
   'All Suspensions!I6': ['Fighting'],
@@ -226,6 +226,79 @@ describe('saveCase', () => {
     it('does not re-check unchanged values already in the sheet', () => {
       const p = mk(); // TC-004 status 'Delayed (Date TBC)' is not in LISTS
       expect(() => saveCase(p, user, req(p, 'TC-004', { notes: 'just a note' }))).not.toThrow();
+    });
+  });
+
+  describe('Penalty Ends (column O)', () => {
+    const BOND = 'Good Behaviour Bond';
+    const cell = (p: FakePort, row: number) => p.readValues('Tribunal Cases')[row - 1][TC.penaltyEnds];
+    const withBond = (end: string | null) => {
+      const tabs = defaultTabs();
+      tabs['Tribunal Cases']![7][TC.outcome] = BOND; // TC-003, row 8, hearing 2026-12-10
+      if (end) tabs['Tribunal Cases']![7][TC.penaltyEnds] = { date: end };
+      return mk({ 'Tribunal Cases': tabs['Tribunal Cases'] });
+    };
+
+    it('writes Penalty Ends for a Good Behaviour Bond and logs it', () => {
+      const p = mk();
+      saveCase(p, user, req(p, 'TC-002', { outcome: BOND, hearingDate: '2026-12-10', penaltyEnds: '2027-06-30' }));
+      expect(cell(p, 7)).toEqual({ date: '2027-06-30' });
+      expect(logRows(p)).toContainEqual([p.nowIso(), user.email, 'TC-002', 'Tribunal Cases', 'penaltyEnds', '', '2027-06-30']);
+    });
+
+    it('rejects a bond end on or before the hearing date', () => {
+      const p = mk();
+      for (const end of ['2026-12-10', '2026-12-01']) {
+        const e = err(() => saveCase(p, user, req(p, 'TC-002', { outcome: BOND, hearingDate: '2026-12-10', penaltyEnds: end })));
+        expect(e.code).toBe('validation');
+        expect(e.message).toBe('The bond must end after the hearing date.');
+      }
+      expect(p.writes).toEqual([]);
+    });
+
+    it('with no hearing date compares against the received date', () => {
+      const p = mk(); // TC-002 received 2026-12-03
+      const e = err(() => saveCase(p, user, req(p, 'TC-002', { outcome: BOND, penaltyEnds: '2026-12-03' })));
+      expect(e.code).toBe('validation');
+      expect(e.message).toBe('The bond must end after the received date.');
+      expect(p.writes).toEqual([]);
+    });
+
+    it('clears Penalty Ends when the outcome changes away from Good Behaviour Bond', () => {
+      const p = withBond('2027-06-30');
+      saveCase(p, user, req(p, 'TC-003', { outcome: 'Time Served' }));
+      expect(cell(p, 8)).toBeNull();
+      expect(logRows(p)).toContainEqual([p.nowIso(), user.email, 'TC-003', 'Tribunal Cases', 'penaltyEnds', '2027-06-30', '']);
+    });
+
+    it('refuses before any write when the Penalty Ends header is missing', () => {
+      const tabs = defaultTabs();
+      tabs['Tribunal Cases']![TC.HEADER_ROW - 1][TC.penaltyEnds] = null;
+      const p = mk({ 'Tribunal Cases': tabs['Tribunal Cases'] });
+      const before = { tc: JSON.stringify(p.readValues('Tribunal Cases')), log: JSON.stringify(p.readValues('Change Log')) };
+      const e = err(() => saveCase(p, user, req(p, 'TC-002', { outcome: BOND, hearingDate: '2026-12-10', penaltyEnds: '2027-06-30', notes: 'changed' })));
+      expect(e.code).toBe('validation');
+      expect(e.message).toBe("The Penalty Ends column isn't set up on the sheet. See SETUP.md.");
+      expect(p.writes).toEqual([]);
+      expect(JSON.stringify(p.readValues('Tribunal Cases'))).toBe(before.tc);
+      expect(JSON.stringify(p.readValues('Change Log'))).toBe(before.log);
+      expect(() => saveCase(p, user, req(p, 'TC-002', { notes: 'just notes' }))).not.toThrow();
+    });
+
+    it('treats a missing penaltyEnds in changes as no change', () => {
+      const p = withBond('2027-06-30');
+      const r = req(p, 'TC-003', { notes: 'n' });
+      delete r.changes.penaltyEnds;
+      saveCase(p, user, r);
+      expect(p.writes.some((w) => w.tab === 'Tribunal Cases' && w.col === TC.penaltyEnds + 1)).toBe(false);
+      expect(cell(p, 8)).toEqual({ date: '2027-06-30' });
+    });
+
+    it('stale base includes penaltyEnds when the client sends it', () => {
+      const p = withBond('2027-06-30');
+      const r = req(p, 'TC-003', { notes: 'n' });
+      r.base = { ...r.base, penaltyEnds: '2027-01-01' };
+      expect(err(() => saveCase(p, user, r)).code).toBe('conflict');
     });
   });
 
