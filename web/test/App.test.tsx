@@ -35,7 +35,7 @@ vi.mock('../src/api', () => ({
 vi.mock('../src/screens/Board', () => ({ Board: () => <h1>Board</h1> }));
 vi.mock('../src/screens/Supervisor', () => ({ Supervisor: () => <h1>Supervisor view</h1> }));
 vi.mock('../src/screens/Users', () => ({ Users: () => <h1>Users</h1> }));
-vi.mock('../src/screens/Archive', () => ({ Archive: () => <h1>Archive</h1> }));
+vi.mock('../src/screens/Penalties', () => ({ Penalties: () => <h1>Active penalties</h1> }));
 
 import { App } from '../src/App';
 import * as auth from '../src/auth';
@@ -142,15 +142,48 @@ describe('App', () => {
     await screen.findByLabelText('Notes');
     fireEvent.input(screen.getByLabelText('Notes'), { target: { value: 'Half-typed note' } });
     const ask = vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
-    window.location.hash = '#/archive';
+    window.location.hash = '#/penalties';
     window.dispatchEvent(new HashChangeEvent('hashchange'));
     expect(ask).toHaveBeenCalledWith('You have changes that are not saved. Discard them?');
     expect(window.location.hash).toBe('#/case/TC-077');
     expect((screen.getByLabelText('Notes') as HTMLTextAreaElement).value).toBe('Half-typed note');
     ask.mockReturnValueOnce(true);
-    window.location.hash = '#/archive';
+    window.location.hash = '#/penalties';
     window.dispatchEvent(new HashChangeEvent('hashchange'));
     await waitFor(() => expect(screen.queryByLabelText('Notes')).toBeNull());
     ask.mockRestore();
   });
+  it('shows Active penalties in the nav in place of Archive and Suspensions', async () => {
+    await signIn('Tribunal', '#/');
+    await screen.findByRole('heading', { name: 'Board' });
+    const nav = screen.getByRole('navigation', { name: 'Tribunal' });
+    expect([...nav.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Board', 'Active penalties', 'Supervisor view']);
+    expect(screen.getByRole('link', { name: 'Active penalties' }).getAttribute('href')).toBe('#/penalties');
+  });
+
+  for (const old of ['#/archive', '#/suspensions']) {
+    it(`opening ${old} ends up on #/penalties without adding a history entry`, async () => {
+      me = { email: 'p@x.test', name: 'Pat Example', role: 'Tribunal' };
+      window.location.hash = old;
+      const entries = history.length;
+      render(<App />);
+      tokenCb('tok');
+      expect(await screen.findByRole('heading', { name: 'Active penalties' })).toBeTruthy();
+      expect(window.location.hash).toBe('#/penalties');
+      expect(history.length).toBe(entries);
+      expect(screen.getByRole('link', { name: 'Active penalties' }).getAttribute('aria-current')).toBe('page');
+    });
+
+    it(`following a ${old} link from another screen lands on #/penalties`, async () => {
+      await signIn('Tribunal', '#/');
+      await screen.findByRole('heading', { name: 'Board' });
+      const ask = vi.spyOn(window, 'confirm');
+      window.location.hash = old;
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+      expect(await screen.findByRole('heading', { name: 'Active penalties' })).toBeTruthy();
+      expect(window.location.hash).toBe('#/penalties');
+      expect(ask).not.toHaveBeenCalled();
+      ask.mockRestore();
+    });
+  }
 });

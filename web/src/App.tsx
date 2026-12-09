@@ -5,8 +5,7 @@ import { ApiError, call, onSignedOut, setSessionActive } from './api';
 import { initAuth, promptSignIn, signOut } from './auth';
 import { SignIn } from './screens/SignIn';
 import { Board } from './screens/Board';
-import { Archive } from './screens/Archive';
-import { Suspensions } from './screens/Suspensions';
+import { Penalties } from './screens/Penalties';
 import { CasePage } from './screens/CasePage';
 import { Supervisor } from './screens/Supervisor';
 import { Users } from './screens/Users';
@@ -26,8 +25,7 @@ interface Route {
 // Add new screens here.
 const ROUTES: Route[] = [
   { match: /^\/$/, render: () => <Board /> },
-  { match: /^\/archive$/, render: () => <Archive /> },
-  { match: /^\/suspensions$/, render: () => <Suspensions /> },
+  { match: /^\/penalties$/, render: () => <Penalties /> },
   { match: /^\/case\/([^/]+)$/, render: (m) => <CasePage caseId={decodeURIComponent(m[1])} /> },
   { match: /^\/supervisor$/, render: () => <Supervisor /> },
   { match: /^\/users$/, render: (_m, me) => <Users me={me.email} />, adminOnly: true },
@@ -35,14 +33,21 @@ const ROUTES: Route[] = [
 
 const NAV: { href: string; label: string; adminOnly?: boolean }[] = [
   { href: '#/', label: 'Board' },
-  { href: '#/archive', label: 'Archive' },
-  { href: '#/suspensions', label: 'Suspensions' },
+  { href: '#/penalties', label: 'Active penalties' },
   { href: '#/supervisor', label: 'Supervisor view' },
   { href: '#/users', label: 'Users', adminOnly: true },
 ];
 
+// Old links forward to the screen that replaced them.
+const MOVED: Record<string, string> = { '/archive': '/penalties', '/suspensions': '/penalties' };
+
+/** The path in the hash. An old path is rewritten in place (no extra history entry, no hashchange). */
 function currentPath(): string {
-  return window.location.hash.replace(/^#/, '') || '/';
+  const path = window.location.hash.replace(/^#/, '') || '/';
+  const moved = MOVED[path];
+  if (!moved) return path;
+  history.replaceState(null, '', `#${moved}`);
+  return moved;
 }
 
 function useHashPath(): string {

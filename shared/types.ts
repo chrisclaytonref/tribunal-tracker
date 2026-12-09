@@ -49,10 +49,6 @@ export interface BoardDTO {
   freeSlots: number;
 }
 
-export interface ArchiveRowDTO {
-  caseId: string; name: string; teamDivision: string; outcome: string; hearingDate: string | null; received: string | null;
-}
-
 export type SuspensionState = 'served' | 'in_progress' | 'not_yet' | 'incomplete';
 export interface SuspensionCalc {
   state: SuspensionState;
@@ -86,7 +82,6 @@ export interface PenaltiesDTO {
   penalties: PenaltyDTO[]; suspensions: SuspensionDTO[]; freeSlots: number;
   lists: EditorLists; cases: LinkableCaseDTO[]; pastCases: PastCaseDTO[];
 }
-export interface SuspensionsDTO { rows: SuspensionDTO[]; freeSlots: number; lists: EditorLists; cases: LinkableCaseDTO[] }
 
 export interface LogEntryDTO { timestamp: string; email: string; tab: string; field: string; oldValue: string; newValue: string }
 
